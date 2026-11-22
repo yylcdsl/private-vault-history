@@ -1,0 +1,12 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const pem = fs.readFileSync('D:/workspace/MyBrowerPlugin/dist.pem', 'utf8');
+const body = pem.replace(/-----[^-]+-----/g, '').trim();
+const der = Buffer.from(body, 'base64');
+const keyObj = crypto.createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });
+const pubKey = crypto.createPublicKey(keyObj);
+const spki = pubKey.export({ format: 'der', type: 'spki' });
+const hash = crypto.createHash('sha256').update(spki).digest();
+let id = '';
+for (let i = 0; i < 16; i++) id += String.fromCharCode(97 + (hash[i] & 0x0f));
+console.log('APPID=' + id);

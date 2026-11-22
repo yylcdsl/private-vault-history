@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>私有收藏与历史 - 设置</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 420px;
+      margin: 20px auto;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+      color: #263238;
+      background: #fafafa;
+    }
+    h1 { font-size: 16px; margin-bottom: 4px; }
+    .desc { color: #78909c; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+    section {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    section h2 { font-size: 14px; margin-bottom: 10px; }
+    input[type="password"], input[type="text"], input[type="file"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cfd8dc;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      background: #1565c0;
+      color: #fff;
+    }
+    button:hover { background: #0d47a1; }
+    button.ghost { background: #eceff1; color: #37474f; }
+    button.ghost:hover { background: #cfd8dc; }
+    button.danger { background: #c62828; }
+    button.danger:hover { background: #b71c1c; }
+    .msg { margin-top: 8px; font-size: 12px; min-height: 16px; }
+    .msg.err { color: #c62828; }
+    .msg.ok { color: #2e7d32; }
+    .kv { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; }
+    .kv .k { color: #78909c; }
+  </style>
+</head>
+<body>
+  <h1>私有收藏与历史 · 设置</h1>
+  <div class="desc">
+    本页所有操作都需要输入当前密码。<br>
+    <b>密码无法找回</b>：忘记密码将永远无法读取/导出私有数据。
+  </div>
+
+  <!-- 状态 -->
+  <section>
+    <h2>状态</h2>
+    <div class="kv"><span class="k">密码</span><span id="st-pwd">-</span></div>
+    <div class="kv"><span class="k">私有数据</span><span id="st-data">-</span></div>
+  </section>
+
+  <!-- 修改密码 -->
+  <section>
+    <h2>修改密码</h2>
+    <input type="password" id="old-pwd" placeholder="当前密码">
+    <input type="password" id="new-pwd1" placeholder="新密码（至少 8 位）">
+    <input type="password" id="new-pwd2" placeholder="确认新密码">
+    <button id="btn-change">修改密码（现有数据将用新密码重新加密）</button>
+    <div class="msg" id="msg-change"></div>
+  </section>
+
+  <!-- 导出 -->
+  <section>
+    <h2>导出备份</h2>
+    <div class="desc">导出为<b>明文</b> JSON 文件（含收藏与历史全文）。请自行妥善保管，泄露等于数据公开。</div>
+    <input type="password" id="exp-pwd" placeholder="当前密码">
+    <button id="btn-export">导出明文备份</button>
+    <div class="msg" id="msg-export"></div>
+  </section>
+
+  <!-- 导入 -->
+  <section>
+    <h2>导入备份</h2>
+    <div class="desc">用当前密码加密后写回，将<b>覆盖</b>现有全部私有数据。</div>
+    <input type="password" id="imp-pwd" placeholder="当前密码">
+    <input type="file" id="imp-file" accept=".json,application/json">
+    <button id="btn-import">导入并覆盖</button>
+    <div class="msg" id="msg-import"></div>
+  </section>
+
+  <!-- 清空 -->
+  <section>
+    <h2>清空全部私有数据</h2>
+    <div class="desc">删除全部私有收藏与历史（保留密码设置）。不可恢复。</div>
+    <input type="password" id="wipe-pwd" placeholder="当前密码（确认身份）">
+    <button id="btn-wipe" class="danger">清空全部私有数据</button>
+    <div class="msg" id="msg-wipe"></div>
+  </section>
+
+  <script src="shared/crypto.js"></script>
+  <script src="shared/store.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

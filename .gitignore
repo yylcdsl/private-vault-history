@@ -1,0 +1,17 @@
+# ===== 构建产物（可由 dist 目录源文件重新生成）=====
+dist/
+dist.crx
+private-vault-history.zip
+
+# ===== 签名私钥：绝不入库 =====
+# dist.pem 是打包签名私钥，泄露后他人可伪造同 ID 的扩展更新；
+# 丢失则无法再以同一扩展 ID 发布更新，请自行离线备份。
+dist.pem
+*.pem
+*.key
+
+# ===== 系统 / 编辑器 =====
+Thumbs.db
+.DS_Store
+node_modules/
+*.log

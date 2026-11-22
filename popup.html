@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>私有收藏与历史</title>
+  <style>
+    /* ===== 基础 ===== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+    body {
+      /* 侧边栏内自适应宽度；独立窗口/旧 popup 下也不溢出 */
+      width: 100%;
+      min-width: 300px;
+      min-height: 480px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+      color: #263238;
+      background: #fafafa;
+    }
+    .hidden { display: none !important; }
+
+    /* ===== 通用组件 ===== */
+    .card { padding: 16px; }
+    h1 { font-size: 16px; margin-bottom: 6px; }
+    .desc { color: #78909c; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+    input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cfd8dc;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    input:focus { outline: 2px solid #42a5f5; border-color: transparent; }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      background: #1565c0;
+      color: #fff;
+    }
+    button:hover { background: #0d47a1; }
+    button.ghost { background: #eceff1; color: #37474f; }
+    button.ghost:hover { background: #cfd8dc; }
+    button.danger { background: #c62828; }
+    button.danger:hover { background: #b71c1c; }
+    button.warn { background: #ef6c00; }
+    button.warn:hover { background: #e65100; }
+    .msg { margin-top: 8px; font-size: 12px; min-height: 16px; }
+    .msg.err { color: #c62828; }
+    .msg.ok { color: #2e7d32; }
+
+    /* ===== 主界面布局 ===== */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #1565c0;
+      color: #fff;
+    }
+    .topbar .title { font-weight: 700; }
+    .badge { font-size: 11px; background: rgba(255,255,255,.25); padding: 2px 8px; border-radius: 10px; }
+    .tabs { display: flex; border-bottom: 1px solid #e0e0e0; background: #fff; }
+    .tabs button {
+      flex: 1;
+      background: none;
+      color: #607d8b;
+      border-radius: 0;
+      padding: 9px 0;
+      border-bottom: 2px solid transparent;
+    }
+    .tabs button.active { color: #1565c0; border-bottom-color: #1565c0; font-weight: 700; }
+    .content {
+      padding: 10px 14px;
+      /* 占满侧边栏/窗口剩余高度，滚动只发生在内容区内部 */
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    /* 主界面纵向撑满：顶部条与页签固定，下方内容区吃掉剩余高度 */
+    #view-main {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    .row-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+    .row-tools input { margin-bottom: 0; flex: 1; }
+    .list { list-style: none; }
+    .list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 4px;
+      border-bottom: 1px solid #eceff1;
+      font-size: 12px;
+    }
+    .list li .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .list li .url a { color: #1565c0; text-decoration: none; }
+    .list li .url a:hover { text-decoration: underline; }
+    .list li .time { color: #90a4ae; font-size: 11px; flex-shrink: 0; }
+    .list li .del { background: none; color: #c62828; padding: 2px 6px; font-size: 11px; }
+    .list li .del:hover { background: #ffebee; }
+    .empty { color: #90a4ae; text-align: center; padding: 24px 0; }
+    .kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eceff1; font-size: 12px; }
+    .kv .k { color: #78909c; }
+    .btn-group { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .btn-group button { width: 100%; }
+    .warn-box {
+      background: #fff3e0;
+      border: 1px solid #ffa726;
+      color: #e65100;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    /* ===== 收藏树 ===== */
+    .tree-folder {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 2px;
+      border-bottom: 1px solid #eceff1;
+      font-size: 12px;
+    }
+    .tree-folder .caret {
+      width: 12px;
+      flex-shrink: 0;
+      color: #78909c;
+      font-size: 10px;
+      transition: transform .15s;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tree-folder.open .caret { transform: rotate(90deg); }
+    .tree-folder .fname {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+      color: #37474f;
+      cursor: pointer;
+    }
+    .fops { display: flex; gap: 2px; flex-shrink: 0; }
+    .fops button {
+      background: none;
+      color: #1565c0;
+      padding: 1px 5px;
+      font-size: 11px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .fops button:hover { background: #e3f2fd; }
+    .fops button.danger { color: #c62828; }
+    .fops button.danger:hover { background: #ffebee; }
+    .list li .fops button { padding: 2px 5px; }
+
+    /* ===== 移动浮层 ===== */
+    #move-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.35);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #move-panel {
+      width: min(300px, calc(100% - 24px));
+      max-height: 320px;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #move-panel .move-title { font-weight: 700; font-size: 13px; color: #263238; }
+    #move-targets { overflow-y: auto; flex: 1; }
+    #move-targets button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      color: #37474f;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #move-targets button:hover { background: #e3f2fd; color: #1565c0; }
+  </style>
+</head>
+<body>
+
+  <!-- ========== 视图一：首次安装，设置密码 ========== -->
+  <div id="view-setup" class="card hidden">
+    <h1>首次使用：设置密码</h1>
+    <div class="desc">
+      密码用于启用私有模式，并派生密钥加密你的私有收藏与历史。<br>
+      <b>注意：密码无法找回，忘记后将永远无法读取私有数据。</b>
+    </div>
+    <input type="password" id="setup-pwd1" placeholder="设置密码（至少 8 位）">
+    <input type="password" id="setup-pwd2" placeholder="确认密码">
+    <button id="setup-btn" style="width:100%;">设置并启用</button>
+    <div class="msg" id="setup-msg"></div>
+  </div>
+
+  <!-- ========== 视图二：锁屏 ========== -->
+  <div id="view-lock" class="card hidden">
+    <h1>私有模式已锁定</h1>
+    <div class="desc">输入密码启用私有模式。启用后，收藏与历史将记录到扩展内部。</div>
+    <input type="password" id="lock-pwd" placeholder="输入密码">
+    <button id="lock-btn" style="width:100%;">启用</button>
+    <div class="msg" id="lock-msg"></div>
+  </div>
+
+  <!-- ========== 视图三：主界面 ========== -->
+  <div id="view-main" class="hidden">
+    <div class="topbar">
+      <span class="title">私有收藏与历史</span>
+      <span class="badge" id="main-badge">已启用</span>
+    </div>
+    <div class="tabs">
+      <button data-tab="bookmarks" class="active">收藏</button>
+      <button data-tab="history">历史</button>
+      <button data-tab="settings">设置</button>
+    </div>
+
+    <!-- 收藏页 -->
+    <div id="tab-bookmarks" class="content">
+      <div class="row-tools">
+        <input type="text" id="bm-search" placeholder="搜索收藏...">
+        <button id="bm-add" style="flex-shrink:0;">+ 收藏当前页</button>
+      </div>
+      <div class="row-tools">
+        <button id="bm-new-folder" class="ghost" style="width:100%;">＋ 新建文件夹</button>
+      </div>
+      <ul class="list" id="bm-list"></ul>
+    </div>
+
+    <!-- 历史页 -->
+    <div id="tab-history" class="content hidden">
+      <div class="row-tools">
+        <input type="text" id="hist-search" placeholder="搜索历史...">
+        <button id="hist-clear" class="ghost" style="flex-shrink:0;">清空</button>
+      </div>
+      <ul class="list" id="hist-list"></ul>
+    </div>
+
+    <!-- 设置页 -->
+    <div id="tab-settings" class="content hidden">
+      <div id="set-warn" class="warn-box hidden"></div>
+      <div class="kv"><span class="k">最近清除时间</span><span id="set-lastclear">-</span></div>
+      <div class="kv"><span class="k">收藏数</span><span id="set-bmcount">0</span></div>
+      <div class="kv"><span class="k">私有历史数</span><span id="set-histcount">0</span></div>
+      <div class="kv"><span class="k">私有会话开始于</span><span id="set-t0">-</span></div>
+      <div style="font-size:11px;color:#90a4ae;margin:8px 0 4px;">诊断（排障用）</div>
+      <div class="kv"><span class="k">SW 探针(后台是否启动)</span><span id="diag-swboot">-</span></div>
+      <div class="kv"><span class="k">SW 顶层错误</span><span id="diag-swerr" style="color:#e53935;">-</span></div>
+      <div class="kv"><span class="k">后台启动标记</span><span id="diag-startup">-</span></div>
+      <div class="kv"><span class="k">右键菜单注册</span><span id="diag-menu">-</span></div>
+      <div class="kv"><span class="k">最近采集事件</span><span id="diag-capture">-</span></div>
+      <div class="kv"><span class="k">vault 密文存储</span><span id="diag-blob">-</span></div>
+      <div class="btn-group">
+        <button id="btn-lock" class="ghost">锁定（保留记录，不清除原生历史）</button>
+        <button id="btn-clear-exit" class="warn">清除原生历史并退出</button>
+        <button id="btn-export">导出备份（明文 JSON）</button>
+        <button id="btn-import" class="ghost">导入备份</button>
+        <button id="btn-change-pwd" class="ghost">修改密码</button>
+        <button id="btn-clear-all" class="danger">清空全部私有数据</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" class="hidden">
+    </div>
+  </div>
+
+  <!-- ========== 移动浮层 ========== -->
+  <div id="move-overlay" class="hidden">
+    <div id="move-panel">
+      <div class="move-title">移动到文件夹</div>
+      <div id="move-targets"></div>
+      <button id="move-cancel" class="ghost" style="width:100%;">取消</button>
+    </div>
+  </div>
+
+  <script src="shared/crypto.js"></script>
+  <script src="shared/store.js"></script>
+  <script src="shared/tree.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

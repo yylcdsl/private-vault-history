@@ -1,0 +1,670 @@
+/**
+ * popup.js —— 弹窗逻辑：设密 / 解锁 / 收藏 / 历史 / 设置
+ *
+ * 状态机：
+ *  未初始化(无 pv_settings)  -> 视图一 设置密码
+ *  已初始化且未解锁          -> 视图二 锁屏
+ *  已初始化且已解锁(session) -> 视图三 主界面
+ *
+ * 解锁后内存中持有：currentKey（AES-GCM 数据密钥）、vault（明文对象）。
+ * 所有变更：改内存 -> encryptJson -> 写回 storage.local。
+ */
+'use strict';
+
+const PV = globalThis.PV;
+
+/* ---------- 全局状态（仅存内存，不落盘） ---------- */
+let currentKey = null;   // AES-GCM 数据密钥（解锁后持有）
+let vault = { bookmarks: { v: 2, tree: [] }, history: [] }; // 明文私有数据
+let meta = null;         // 会话元信息缓存
+
+/* ---------- DOM 快捷引用 ---------- */
+const $ = (id) => document.getElementById(id);
+
+/* ================= 启动初始化 ================= */
+
+async function init() {
+  const settings = await PV.store.getSettings();
+  meta = await PV.store.getMeta();
+
+  if (!settings) {
+    // 首次安装：还没设过密码
+    applyActionIcon(false);
+    showView('view-setup');
+    return;
+  }
+  if (await PV.store.isUnlocked()) {
+    // 浏览器未重启，会话仍在：直接载入数据进主界面
+    const key = await PV.store.getSessionKey();
+    if (key) {
+      currentKey = key;
+      await loadVault();
+      applyActionIcon(true);
+      showView('view-main');
+      return;
+    }
+    // session 里有标记但取不到密钥（异常），回退锁屏
+    await PV.store.setSessionUnlocked(null);
+  }
+  applyActionIcon(false);
+  showView('view-lock');
+}
+
+/** 视图切换辅助 */
+function showView(name) {
+  ['view-setup', 'view-lock', 'view-main'].forEach((v) => $(v)?.classList.add('hidden'));
+  $(name)?.classList.remove('hidden');
+}
+
+/** 从 storage 解密载入 vault；失败时给出空对象（数据被篡改/密钥丢失时兜底） */
+async function loadVault() {
+  const blob = await PV.store.getVaultBlob();
+  if (blob) {
+    try {
+      vault = await PV.crypto.decryptJson(currentKey, blob);
+      // 收藏统一规范化为树形结构（兼容旧版扁平数组）
+      vault.bookmarks = PV.tree.normalize(vault.bookmarks);
+    } catch (e) {
+      vault = { bookmarks: { v: 2, tree: [] }, history: [] };
+      $('main-badge').textContent = '解密失败';
+    }
+  }
+  renderAll();
+}
+
+/** 把内存中的 vault 加密写回 storage.local */
+async function saveVault() {
+  await PV.store.setVaultBlob(await PV.crypto.encryptJson(currentKey, vault));
+  notifySyncMenu();
+}
+
+/** 通知后台按当前文件夹结构重建右键收藏菜单（SW 未就绪时静默忽略） */
+function notifySyncMenu() {
+  try {
+    const p = chrome.runtime.sendMessage({ type: 'pv-sync-menu' });
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* 消息失败不影响数据保存 */ }
+}
+
+/** 同步工具栏图标：解锁=彩色锁，锁定=灰色锁（manifest 默认即灰色，重启自动回到锁定态） */
+async function applyActionIcon(unlocked) {
+  try {
+    await chrome.action.setIcon(unlocked
+      ? { path: { '16': 'icons/icon16.png', '48': 'icons/icon48.png' } }
+      : { path: { '16': 'icons/icon16-locked.png', '48': 'icons/icon48-locked.png' } });
+  } catch (e) { /* 图标切换失败不影响主流程 */ }
+}
+
+/* ================= 视图一：设置密码 ================= */
+
+$('setup-btn').addEventListener('click', async () => {
+  const msg = $('setup-msg');
+  msg.className = 'msg';
+  const p1 = $('setup-pwd1').value;
+  const p2 = $('setup-pwd2').value;
+
+  if (p1.length < 8) { msg.textContent = '密码至少 8 位。'; msg.className = 'msg err'; return; }
+  if (p1 !== p2) { msg.textContent = '两次输入不一致。'; msg.className = 'msg err'; return; }
+
+  try {
+    // 1) 生成两个独立盐：认证盐 + 数据盐
+    const saltPwd = PV.crypto.randomHex(16);
+    const saltKey = PV.crypto.randomHex(16);
+
+    // 2) 派生认证哈希（验证用）与数据密钥（加解密用）
+    const authHash = await PV.crypto.deriveAuthHash(p1, saltPwd, PV.crypto.ITERATIONS);
+    const key = await PV.crypto.deriveDataKey(p1, saltKey, PV.crypto.ITERATIONS);
+
+    // 3) 保存密码设置；初始 vault 为空对象
+    await PV.store.setSettings({ authHash, saltPwd, saltKey, iterations: PV.crypto.ITERATIONS });
+    currentKey = key;
+    vault = { bookmarks: { v: 2, tree: [] }, history: [] };
+    await saveVault();
+
+    // 4) 直接进入"已解锁"状态：写 session + 记录会话起始时间 T0
+    await PV.store.setSessionUnlocked(key);
+    applyActionIcon(true);
+    meta.t0 = Date.now();
+    await PV.store.setMeta(meta);
+
+    msg.textContent = '设置成功，已进入私有模式。';
+    msg.className = 'msg ok';
+    renderAll();
+    showView('view-main');
+  } catch (e) {
+    msg.textContent = '设置失败：' + e.message;
+    msg.className = 'msg err';
+  }
+});
+
+/* ================= 视图二：解锁 ================= */
+
+$('lock-btn').addEventListener('click', unlock);
+$('lock-pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+
+async function unlock() {
+  const msg = $('lock-msg');
+  msg.className = 'msg';
+  const pwd = $('lock-pwd').value;
+  if (!pwd) { msg.textContent = '请输入密码。'; msg.className = 'msg err'; return; }
+
+  // ---- 限流检查：连续错 5 次锁 30 秒，防暴力破解 ----
+  const now = Date.now();
+  if (meta.failCount >= 5 && now < meta.failUntil) {
+    const sec = Math.ceil((meta.failUntil - now) / 1000);
+    msg.textContent = `尝试次数过多，请 ${sec} 秒后再试。`;
+    msg.className = 'msg err';
+    return;
+  }
+
+  try {
+    const settings = await PV.store.getSettings();
+    if (!settings) { msg.textContent = '尚未设置密码，请重新打开扩展。'; msg.className = 'msg err'; return; }
+
+    // 恒定时间比对认证哈希
+    const hash = await PV.crypto.deriveAuthHash(pwd, settings.saltPwd, settings.iterations);
+    if (!PV.crypto.timingSafeEqualHex(hash, settings.authHash)) {
+      meta.failCount = (meta.failCount || 0) + 1;
+      if (meta.failCount >= 5) meta.failUntil = Date.now() + 30000; // 第 5 次错，锁 30 秒
+      await PV.store.setMeta(meta);
+      msg.textContent = `密码错误（已错 ${meta.failCount} 次${meta.failCount >= 5 ? '，临时锁定' : ''}）。`;
+      msg.className = 'msg err';
+      return;
+    }
+
+    // ---- 解锁成功 ----
+    meta.failCount = 0;
+    meta.failUntil = 0;
+
+    // 如果上次会话的 T0 还没被清除（例如同会话内"锁定"后再次解锁），提示用户
+    if (meta.t0) {
+      $('set-warn').textContent = '提示：上次私有会话的历史尚未清除，本次会话将覆盖起始时间点。';
+    }
+
+    // 派生数据密钥 -> 载入明文 -> 写 session（供后台采集历史）-> 记录新 T0
+    currentKey = await PV.crypto.deriveDataKey(pwd, settings.saltKey, settings.iterations);
+    await loadVault();
+    await PV.store.setSessionUnlocked(currentKey);
+    notifySyncMenu(); // 解锁后按真实文件夹结构重建右键菜单
+    applyActionIcon(true);
+    meta.t0 = Date.now();
+    await PV.store.setMeta(meta);
+
+    $('lock-pwd').value = '';
+    renderAll();
+    showView('view-main');
+  } catch (e) {
+    msg.textContent = '解锁失败：' + e.message;
+    msg.className = 'msg err';
+  }
+}
+
+/* ================= 视图三：主界面 ================= */
+
+/* ---- 页签切换 ---- */
+document.querySelectorAll('.tabs button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['bookmarks', 'history', 'settings'].forEach((t) => $('tab-' + t)?.classList.add('hidden'));
+    $('tab-' + btn.dataset.tab)?.classList.remove('hidden');
+  });
+});
+
+/* ---- 渲染（统一入口） ---- */
+async function renderAll() {
+  renderBookmarks();
+  renderHistory();
+  await renderSettings();
+}
+
+/* ---- 收藏树：折叠状态（展开的文件夹 id 集合） ---- */
+const openFolders = new Set();
+
+function renderBookmarks() {
+  const q = ($('bm-search').value || '').trim().toLowerCase();
+  const list = $('bm-list');
+  const tree = vault.bookmarks.tree || [];
+
+  list.innerHTML = '';
+  if (!tree.length) {
+    list.innerHTML = '<li class="empty">' + (PV.tree.count(tree) ? '无匹配结果' : '还没有私有收藏，点"收藏当前页"或右键页面"加入私有收藏"。') + '</li>';
+    return;
+  }
+  if (q) { renderSearchResults(q, list); return; }
+  renderTreeNodes(tree, 0, list);
+}
+
+/** 节点是否命中搜索词：网址匹配标题/URL，文件夹匹配名称 */
+function nodeMatch(n, q) {
+  if (n.type === 'url') return (n.title + ' ' + n.url).toLowerCase().includes(q);
+  return (n.name || '').toLowerCase().includes(q);
+}
+
+/** 搜索模式：拍平所有命中节点（含所在路径层级），缩进展示 */
+function renderSearchResults(q, list) {
+  const hits = [];
+  collectHits(vault.bookmarks.tree, q, [], hits);
+  if (!hits.length) { list.innerHTML = '<li class="empty">无匹配结果</li>'; return; }
+  hits.forEach((h) => {
+    if (h.node.type === 'url') appendUrlRow(h.node, h.path.length, list);
+    else appendFolderRow(h.node, h.path.length, list);
+  });
+}
+
+function collectHits(nodes, q, path, out) {
+  for (const n of nodes) {
+    const myPath = path.concat(n.type === 'folder' ? [n.name] : []);
+    if (nodeMatch(n, q)) out.push({ node: n, path: myPath });
+    if (n.type === 'folder') collectHits(n.children || [], q, myPath, out);
+  }
+}
+
+/** 非搜索模式：递归渲染树（文件夹按折叠状态展开/收起） */
+function renderTreeNodes(nodes, depth, list) {
+  for (const n of nodes) {
+    if (n.type === 'folder') {
+      appendFolderRow(n, depth, list);
+      if (openFolders.has(n.id)) renderTreeNodes(n.children || [], depth + 1, list);
+    } else {
+      appendUrlRow(n, depth, list);
+    }
+  }
+}
+
+function appendFolderRow(n, depth, list) {
+  const li = document.createElement('li');
+  li.className = 'tree-folder' + (openFolders.has(n.id) ? ' open' : '');
+  li.style.paddingLeft = (depth * 14) + 'px';
+
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  caret.textContent = '▶';
+  caret.addEventListener('click', () => toggleFolder(n.id));
+
+  const fname = document.createElement('span');
+  fname.className = 'fname';
+  fname.textContent = n.name || '未命名';
+  fname.title = n.name || '';
+  fname.addEventListener('click', () => toggleFolder(n.id));
+
+  const fops = document.createElement('span');
+  fops.className = 'fops';
+  fops.appendChild(opBtn('＋', () => newSubFolder(n.id)));
+  fops.appendChild(opBtn('改', () => renameFolder(n.id)));
+  fops.appendChild(opBtn('移', () => openMoveOverlay(n.id)));
+  fops.appendChild(opBtn('删', () => deleteFolder(n.id), 'danger'));
+
+  li.append(caret, fname, fops);
+  list.appendChild(li);
+}
+
+function appendUrlRow(n, depth, list) {
+  const li = document.createElement('li');
+  li.style.paddingLeft = (depth * 14 + 10) + 'px';
+
+  const url = document.createElement('span');
+  url.className = 'url';
+  const a = document.createElement('a');
+  a.href = n.url;
+  a.textContent = n.title || n.url;
+  a.title = n.url;
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: n.url }); // 在普通窗口新标签页打开
+  });
+  url.appendChild(a);
+
+  const fops = document.createElement('span');
+  fops.className = 'fops';
+  fops.appendChild(opBtn('移', () => openMoveOverlay(n.id)));
+  fops.appendChild(opBtn('删', () => deleteBookmark(n.id), 'danger'));
+
+  li.append(url, fops);
+  list.appendChild(li);
+}
+
+/** 小操作按钮 */
+function opBtn(label, fn, cls) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.addEventListener('click', fn);
+  return b;
+}
+
+function toggleFolder(id) {
+  if (openFolders.has(id)) openFolders.delete(id); else openFolders.add(id);
+  renderBookmarks();
+}
+
+/* ---- 文件夹：新建子文件夹 / 重命名 / 删除 ---- */
+
+function newSubFolder(parentId) {
+  const name = prompt('请输入文件夹名称：', '新建文件夹');
+  if (name === null) return;
+  const folder = PV.tree.addFolder(vault.bookmarks, parentId, name.trim() || '新建文件夹');
+  openFolders.add(folder.id); // 新建后默认展开
+  saveVault().then(renderAll);
+}
+
+function renameFolder(id) {
+  const f = PV.tree.find(vault.bookmarks.tree, id);
+  if (!f) return;
+  const name = prompt('请输入新的文件夹名称：', f.node.name);
+  if (name === null || !name.trim()) return;
+  PV.tree.rename(vault.bookmarks, id, name.trim());
+  saveVault().then(renderAll);
+}
+
+function deleteFolder(id) {
+  const f = PV.tree.find(vault.bookmarks.tree, id);
+  if (!f) return;
+  const subCount = f.node.children ? PV.tree.count(f.node.children) : 0;
+  if (!confirm(`确定删除文件夹"${f.node.name}"吗？` + (subCount ? `（含 ${subCount} 个子项，一并删除）` : ''))) return;
+  PV.tree.remove(vault.bookmarks, id);
+  openFolders.delete(id);
+  saveVault().then(renderAll);
+}
+
+/* ---- 文件夹选择浮层：收藏 / 移动共用 ---- */
+
+let pickerCallback = null; // 选中目标后执行的回调
+
+/**
+ * 打开文件夹选择浮层。
+ * @param {string} title           浮层标题（如"收藏到文件夹"）
+ * @param {string|null} excludeId  需排除的节点（移动时排除自身及子树；收藏传 null）
+ * @param {(targetId:string|null)=>void} onPick 选中回调，targetId 为 null 表示根级
+ */
+function openFolderPicker(title, excludeId, onPick) {
+  pickerCallback = onPick;
+  $('move-panel').querySelector('.move-title').textContent = title;
+
+  const targets = $('move-targets');
+  targets.innerHTML = '';
+
+  const mk = (label, depth, targetId) => {
+    const b = document.createElement('button');
+    b.style.paddingLeft = (8 + depth * 14) + 'px';
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      const cb = pickerCallback;
+      closeFolderPicker();
+      if (cb) cb(targetId);
+    });
+    targets.appendChild(b);
+  };
+
+  mk('（根目录 / 顶层）', 0, null);
+  PV.tree.collectFolders(vault.bookmarks.tree, 0, [], excludeId).forEach((fd) => {
+    mk('📁 ' + fd.name, fd.depth, fd.id);
+  });
+  $('move-overlay').classList.remove('hidden');
+}
+
+function closeFolderPicker() {
+  pickerCallback = null;
+  $('move-overlay').classList.add('hidden');
+}
+
+/** 展开 folderId 及其全部祖先（收藏/移动后让用户直接看到目标位置） */
+function expandFolderPath(folderId) {
+  const path = [];
+  (function walk(nodes, chain) {
+    for (const n of nodes) {
+      if (n.id === folderId) {
+        path.push(...chain, n.id);
+        return true;
+      }
+      if (n.type === 'folder' && walk(n.children || [], chain.concat(n.id))) return true;
+    }
+    return false;
+  })(vault.bookmarks.tree, []);
+  path.forEach((id) => openFolders.add(id));
+}
+
+/* ---- 移动：选择目标文件夹 ---- */
+function openMoveOverlay(nodeId) {
+  const f = PV.tree.find(vault.bookmarks.tree, nodeId);
+  if (!f) return;
+  openFolderPicker('移动到文件夹', nodeId, async (targetId) => {
+    const ok = PV.tree.move(vault.bookmarks, nodeId, targetId);
+    if (ok) {
+      await saveVault();
+      if (targetId) expandFolderPath(targetId);
+      renderAll();
+    }
+  });
+}
+
+$('move-cancel').addEventListener('click', closeFolderPicker);
+$('move-overlay').addEventListener('click', (e) => {
+  if (e.target === $('move-overlay')) closeFolderPicker();
+});
+
+function renderHistory() {
+  const q = ($('hist-search').value || '').trim().toLowerCase();
+  const list = $('hist-list');
+  const items = vault.history
+    .filter((h) => !q || (h.url + ' ' + (h.title || '')).toLowerCase().includes(q))
+    .slice()
+    .reverse();
+
+  list.innerHTML = '';
+  if (!items.length) {
+    list.innerHTML = '<li class="empty">' + (vault.history.length ? '无匹配结果' : '私有模式启用后访问的页面会记录在这里。') + '</li>';
+    return;
+  }
+  items.forEach((h) => {
+    const li = document.createElement('li');
+    const url = document.createElement('span');
+    url.className = 'url';
+    const a = document.createElement('a');
+    a.href = h.url;
+    a.textContent = h.title || h.url;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      chrome.tabs.create({ url: h.url });
+    });
+    url.appendChild(a);
+
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = fmtTime(h.visitTime);
+
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '删';
+    del.addEventListener('click', () => deleteHistory(h.visitTime));
+
+    li.append(url, time, del);
+    list.appendChild(li);
+  });
+}
+
+async function renderSettings() {
+  $('set-lastclear').textContent = meta.lastClearTime ? fmtTime(meta.lastClearTime) : '从未清除';
+  $('set-bmcount').textContent = String(PV.tree.count(vault.bookmarks.tree));
+  $('set-histcount').textContent = String(vault.history.length);
+  $('set-t0').textContent = meta.t0 ? fmtTime(meta.t0) : '-';
+  // 只有存在警告文本时才显示警告框
+  const warn = $('set-warn');
+  warn.classList.toggle('hidden', !warn.textContent.trim());
+
+  // ---- 诊断区：直接展示后台状态，无需 DevTools ----
+  try {
+    const boot = await PV.store.read('pv_sw_boot', null);
+    $('diag-swboot').textContent = boot ? fmtTime(boot.t) : '未启动';
+    $('diag-swerr').textContent = (boot && boot.errors && boot.errors.length)
+      ? boot.errors.join(' | ')
+      : '无';
+    $('diag-swerr').style.color = (boot && boot.errors && boot.errors.length) ? '#e53935' : '#4caf50';
+  } catch (e) {
+    $('diag-swboot').textContent = '读取失败';
+  }
+  $('diag-startup').textContent = meta.lastStartup ? fmtTime(meta.lastStartup) : '从未触发';
+  $('diag-menu').textContent = meta.menuRegistered ? '已注册' : '未注册';
+  const cap = meta.lastCapture;
+  $('diag-capture').textContent = cap
+    ? (cap.ok ? `OK(${cap.count}条) ${cap.url}` : `${cap.err} ${cap.url}`)
+    : '无记录（SW 从未收到 onVisited）';
+  try {
+    const blob = await PV.store.getVaultBlob();
+    $('diag-blob').textContent = blob ? `存在(${(blob.data.length / 2 / 1024).toFixed(1)} KB)` : '不存在';
+  } catch (e) {
+    $('diag-blob').textContent = '读取失败';
+  }
+}
+
+/* ---- 收藏：当前标签页（先选择目标文件夹再入库） ---- */
+$('bm-add').addEventListener('click', async () => {
+  try {
+    // 侧边栏/独立窗口内同样可用：取"最后聚焦窗口"的活动标签页（即用户正在浏览的网页）
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab || !tab.url || /^chrome(?:-extension)?:\/\//.test(tab.url)) {
+      alert('无法收藏该页面（浏览器内部页面不支持）。');
+      return;
+    }
+    const node = PV.tree.createUrl(tab.title || tab.url, tab.url);
+    // 弹出文件夹选择器：根目录或任意文件夹
+    openFolderPicker('收藏到文件夹', null, async (targetId) => {
+      PV.tree.addUrl(vault.bookmarks, targetId, node);
+      await saveVault();
+      if (targetId) expandFolderPath(targetId); // 展开目标层级，让新收藏立即可见
+      renderAll();
+    });
+  } catch (e) {
+    alert('收藏失败：' + e.message);
+  }
+});
+
+$('bm-new-folder').addEventListener('click', () => newSubFolder(null));
+
+function deleteBookmark(id) {
+  PV.tree.remove(vault.bookmarks, id);
+  saveVault().then(renderAll);
+}
+
+function deleteHistory(visitTime) {
+  vault.history = vault.history.filter((h) => h.visitTime !== visitTime);
+  saveVault().then(renderAll);
+}
+
+/* ---- 搜索即时过滤 ---- */
+$('bm-search').addEventListener('input', renderBookmarks);
+$('hist-search').addEventListener('input', renderHistory);
+
+/* ---- 清空私有历史 ---- */
+$('hist-clear').addEventListener('click', () => {
+  if (!vault.history.length) return;
+  if (!confirm('确定清空扩展内的全部私有历史吗？')) return;
+  vault.history = [];
+  saveVault().then(renderAll);
+});
+
+/* ================= 设置页操作 ================= */
+
+/* ---- 锁定（不清除原生历史） ---- */
+$('btn-lock').addEventListener('click', async () => {
+  await PV.store.setSessionUnlocked(null);
+  notifySyncMenu(); // 锁定后右键菜单退化为仅根目录项
+  applyActionIcon(false);
+  currentKey = null;
+  vault = { bookmarks: { v: 2, tree: [] }, history: [] };
+  showView('view-lock');
+});
+
+/* ---- 清除并退出（核心功能：deleteRange 清除启用时间点之后的原生历史） ---- */
+$('btn-clear-exit').addEventListener('click', async () => {
+  if (!confirm('将清除浏览器原生历史中【本次私有会话期间】的全部记录（不可恢复），并退出私有模式。确定吗？')) return;
+  const btn = $('btn-clear-exit');
+  btn.disabled = true;
+  btn.textContent = '清除中...';
+  try {
+    if (meta.t0) {
+      // 清除 [T0, 现在] 的原生历史
+      await chrome.history.deleteRange({ startTime: meta.t0, endTime: Date.now() });
+      meta.t0 = null;
+      meta.lastClearTime = Date.now();
+      await PV.store.setMeta(meta);
+    }
+    await PV.store.setSessionUnlocked(null);
+    notifySyncMenu(); // 退出后右键菜单退化为仅根目录项
+    applyActionIcon(false);
+    currentKey = null;
+    vault = { bookmarks: { v: 2, tree: [] }, history: [] };
+    showView('view-lock');
+  } catch (e) {
+    alert('清除失败：' + e.message);
+    btn.disabled = false;
+    btn.textContent = '清除原生历史并退出';
+  }
+});
+
+/* ---- 导出备份（明文 JSON，需注意保管） ---- */
+$('btn-export').addEventListener('click', async () => {
+  try {
+    const data = { exportedAt: Date.now(), bookmarks: vault.bookmarks, history: vault.history };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'private-vault-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert('导出失败：' + e.message);
+  }
+});
+
+/* ---- 导入备份（用当前密钥加密写回，会覆盖现有数据） ---- */
+$('btn-import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    // 结构校验：必须含 bookmarks/history 字段（bookmarks 兼容旧数组或 v2 树）
+    if (!data.bookmarks || !Array.isArray(data.history)) {
+      throw new Error('备份文件格式不正确（缺少 bookmarks/history 字段）');
+    }
+    if (!confirm('导入将覆盖当前全部私有数据，确定吗？')) return;
+    vault = {
+      bookmarks: PV.tree.normalize(data.bookmarks),
+      history: (data.history || []).slice(0, 5000)
+    };
+    await saveVault();
+    renderAll();
+    alert('导入成功。');
+  } catch (err) {
+    alert('导入失败：' + err.message);
+  } finally {
+    e.target.value = ''; // 允许重复选择同一文件
+  }
+});
+
+/* ---- 修改密码：跳转 options 页 ---- */
+$('btn-change-pwd').addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+/* ---- 清空全部私有数据（保留密码设置） ---- */
+$('btn-clear-all').addEventListener('click', async () => {
+  if (!confirm('确定清空全部私有收藏与历史吗？此操作不可恢复。')) return;
+  vault = { bookmarks: { v: 2, tree: [] }, history: [] };
+  await saveVault();
+  renderAll();
+  alert('已清空。');
+});
+
+/* ================= 工具函数 ================= */
+
+/** 毫秒时间戳 -> "MM-DD HH:mm" */
+function fmtTime(ts) {
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ================= 启动 ================= */
+init();
