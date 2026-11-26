@@ -131,5 +131,32 @@ console.log('[7] 移动目标收集');
   ok(out3[0].name === 'A' && out3[0].depth === 0 && out3[1].name === 'B' && out3[1].depth === 1, '深度标记正确');
 }
 
+/* ---- 8. 同级重排 reorder ---- */
+console.log('[8] 同级重排');
+{
+  const tree = { v: 2, tree: [] };
+  const u1 = T.createUrl('u1', 'https://1.com');
+  const u2 = T.createUrl('u2', 'https://2.com');
+  const u3 = T.createUrl('u3', 'https://3.com');
+  T.addUrl(tree, null, u1); T.addUrl(tree, null, u2); T.addUrl(tree, null, u3);
+
+  // u1 插到 u3 之前 -> u2, u1, u3
+  ok(T.reorder(tree, u1.id, u3.id, 'before'), 'before 重排成功');
+  eq(tree.tree.map((n) => n.id).join(','), [u2.id, u1.id, u3.id].join(','), '顺序变为 u2,u1,u3');
+
+  // u3 插到 u2 之后
+  ok(T.reorder(tree, u3.id, u2.id, 'after'), 'after 重排成功');
+  eq(tree.tree[0].id, u2.id, 'u2 仍在首位');
+
+  // 非同父级：应拒绝（跨文件夹走 move）
+  const f = T.addFolder(tree, null, 'F');
+  const x = T.createUrl('x', 'https://x.com');
+  T.addUrl(tree, f.id, x);
+  ok(!T.reorder(tree, x.id, u2.id, 'before'), '跨父级重排被拒');
+
+  // 拖到自身：拒绝
+  ok(!T.reorder(tree, u2.id, u2.id, 'before'), '拖到自身被拒');
+}
+
 console.log('\n结果: ' + pass + ' 通过, ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

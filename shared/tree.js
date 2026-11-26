@@ -158,6 +158,27 @@
     return true;
   }
 
+  /**
+   * 同级重排：把 id 节点移动到 targetId 之前(before)/之后(after)。
+   * 仅用于同一父级内排序；跨文件夹移动请用 move()。
+   * 校验：源/目标存在、同父级、不能拖到自身。返回是否成功。
+   */
+  function reorder(tree, id, targetId, where) {
+    var f = find(tree.tree, id);
+    if (!f) return false;
+    var t = find(tree.tree, targetId);
+    if (!t) return false;
+    var fList = f.parent ? f.parent.children : tree.tree;
+    var tList = t.parent ? t.parent.children : tree.tree;
+    if (fList !== tList) return false; // 非同父级，应走 move()
+    if (id === targetId) return false;
+    var node = fList.splice(f.index, 1)[0];
+    var newIdx = tList.indexOf(t.node);
+    if (where === 'before') tList.splice(newIdx, 0, node);
+    else tList.splice(newIdx + 1, 0, node);
+    return true;
+  }
+
   PV.tree = {
     newId: newId,
     normalize: normalize,
@@ -171,6 +192,7 @@
     addFolder: addFolder,
     rename: rename,
     remove: remove,
-    move: move
+    move: move,
+    reorder: reorder
   };
 })();

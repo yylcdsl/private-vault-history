@@ -221,10 +221,15 @@ async function renderAll() {
 /* ---- 收藏树：折叠状态（展开的文件夹 id 集合） ---- */
 const openFolders = new Set();
 
+/* ---- 拖拽排序：当前拖拽源 id；搜索结果模式下禁用拖拽 ---- */
+let draggingId = null;
+let searchMode = false;
+
 function renderBookmarks() {
   const q = ($('bm-search').value || '').trim().toLowerCase();
   const list = $('bm-list');
   const tree = vault.bookmarks.tree || [];
+  searchMode = !!q;
 
   list.innerHTML = '';
   if (!tree.length) {
@@ -297,6 +302,7 @@ function appendFolderRow(n, depth, list) {
 
   li.append(caret, fname, fops);
   list.appendChild(li);
+  bindDrag(li, n);
 }
 
 function appendUrlRow(n, depth, list) {
@@ -322,6 +328,7 @@ function appendUrlRow(n, depth, list) {
 
   li.append(url, fops);
   list.appendChild(li);
+  bindDrag(li, n);
 }
 
 /** 小操作按钮 */
@@ -331,6 +338,78 @@ function opBtn(label, fn, cls) {
   if (cls) b.className = cls;
   b.addEventListener('click', fn);
   return b;
+}
+
+/* ---- 拖拽排序：同级前后重排，或拖入文件夹 ---- */
+function bindDrag(li, node) {
+  if (searchMode) return; // 搜索结果为拍平视图，不允许拖拽
+  li.draggable = true;
+
+  li.addEventListener('dragstart', (e) => {
+    draggingId = node.id;
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', node.id); } catch (_) {}
+    requestAnimationFrame(() => li.classList.add('dragging'));
+  });
+
+  li.addEventListener('dragover', (e) => {
+    if (!draggingId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const zone = dropZone(li, node, e.clientY);
+    li.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into');
+    li.classList.add(zone.cls);
+  });
+
+  li.addEventListener('dragleave', () => clearRowHighlight(li));
+
+  li.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (!draggingId) return;
+    const zone = dropZone(li, node, e.clientY);
+    void handleDrop(draggingId, node.id, zone.where);
+  });
+
+  li.addEventListener('dragend', () => {
+    draggingId = null;
+    clearAllDragHighlight();
+  });
+}
+
+/** 根据鼠标在目标行的纵向位置，判断落点：文件夹支持放入，网址仅前后插入 */
+function dropZone(li, node, clientY) {
+  const rect = li.getBoundingClientRect();
+  const ratio = (clientY - rect.top) / rect.height;
+  if (node.type === 'folder') {
+    if (ratio < 0.25) return { cls: 'drag-over-before', where: 'before' };
+    if (ratio > 0.75) return { cls: 'drag-over-after', where: 'after' };
+    return { cls: 'drag-over-into', where: 'into' };
+  }
+  return ratio < 0.5
+    ? { cls: 'drag-over-before', where: 'before' }
+    : { cls: 'drag-over-after', where: 'after' };
+}
+
+function clearRowHighlight(li) {
+  li.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into');
+}
+
+function clearAllDragHighlight() {
+  document.querySelectorAll('#bm-list .drag-over-before, #bm-list .drag-over-after, #bm-list .drag-over-into')
+    .forEach((el) => el.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into'));
+}
+
+async function handleDrop(sourceId, targetId, where) {
+  let ok = false;
+  if (where === 'into') {
+    ok = PV.tree.move(vault.bookmarks, sourceId, targetId);
+  } else {
+    ok = PV.tree.reorder(vault.bookmarks, sourceId, targetId, where);
+  }
+  if (ok) {
+    await saveVault();
+    renderAll();
+  }
 }
 
 function toggleFolder(id) {
