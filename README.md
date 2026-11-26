@@ -17,7 +17,7 @@
 
 ```
 MyBrowerPlugin/
-├── manifest.json        # MV3 清单（history/storage/contextMenus/activeTab/unlimitedStorage）
+├── manifest.json        # MV3 清单（history/storage/contextMenus/activeTab/unlimitedStorage/sidePanel/tabs）
 ├── background.js        # Service Worker：历史采集、启动兜底清除、右键收藏
 ├── popup.html / popup.js # 弹窗：设密 / 锁屏 / 收藏·历史·设置三页签
 ├── options.html / options.js # 设置页：改密 / 导出 / 导入 / 清空

@@ -11,41 +11,29 @@
  * 依赖 shared/crypto.js + shared/store.js（importScripts 是 MV3 SW 的标准加载方式）。
  */
 
-// ===== 顶层探针 + 错误收集（不依赖任何模块）=====
-// 探针证明 SW 已加载；errors 记录顶层任一环节失败的具体原因，
-// popup 诊断区直接展示，排障无需 DevTools。
-const __boot = { t: Date.now(), errors: [] };
-try { chrome.storage.local.set({ pv_sw_boot: __boot }).catch(() => {}); } catch (e) { /* 探针失败忽略 */ }
-
-function __bootErr(stage, e) {
-  __boot.errors.push(stage + ': ' + ((e && e.message) || String(e)));
-  try { chrome.storage.local.set({ pv_sw_boot: __boot }).catch(() => {}); } catch (e2) { /* 忽略 */ }
-}
-
 // ===== 加载 shared 模块 =====
 try {
   importScripts('shared/crypto.js', 'shared/store.js', 'shared/tree.js');
 } catch (e) {
-  __bootErr('importScripts', e);
+  console.warn('[private-vault] shared 脚本加载失败：', e);
 }
 const PV = globalThis.PV;
 if (!PV || !PV.store || !PV.crypto) {
-  __bootErr('PV', new Error('shared 脚本加载后 PV 不可用'));
+  console.warn('[private-vault] PV 不可用：shared 脚本加载后未提供 store/crypto');
 }
 
 // ===== 安全注册监听器 =====
-// 任一监听器注册失败都记录原因且不阻断其他监听器注册。
-// 注意顺序：onInstalled 最先注册 —— 即使后续 onVisited 等注册失败，
-// 右键菜单注册与 menuRegistered 标记仍能完成，便于分层定位。
+// 任一监听器注册失败都输出告警且不阻断其他监听器注册。
+// 注意顺序：onInstalled 最先注册。
 function safeAddListener(root, name, stage, fn) {
   try {
     if (!root || !root[name] || typeof root[name].addListener !== 'function') {
-      __bootErr(stage, new Error('API 不可用: chrome.' + name));
+      console.warn('[private-vault] API 不可用: chrome.' + name);
       return;
     }
     root[name].addListener(fn);
   } catch (e) {
-    __bootErr(stage, e);
+    console.warn('[private-vault] 监听器注册失败 ' + stage + '：', e);
   }
 }
 
@@ -56,10 +44,10 @@ function safeAddListener(root, name, stage, fn) {
 try {
   if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
-      .catch((e) => __bootErr('setPanelBehavior', e));
+      .catch((e) => console.warn('[private-vault] setPanelBehavior 失败：', e));
   }
 } catch (e) {
-  __bootErr('sidePanel', e);
+  console.warn('[private-vault] sidePanel 不可用：', e);
 }
 
 // 兜底：浏览器不支持 sidePanel 时，点图标打开独立小窗口。
@@ -71,7 +59,7 @@ safeAddListener(chrome.action, 'onClicked', 'action.onClicked', async () => {
       await chrome.sidePanel.open({ windowId: win.id });
       return;
     } catch (e) {
-      __bootErr('sidePanel.open', e);
+      console.warn('[private-vault] sidePanel.open 失败：', e);
     }
   }
   try {
@@ -82,7 +70,7 @@ safeAddListener(chrome.action, 'onClicked', 'action.onClicked', async () => {
       height: 680
     });
   } catch (e) {
-    __bootErr('windows.create', e);
+    console.warn('[private-vault] windows.create 失败：', e);
   }
 });
 
@@ -118,7 +106,7 @@ async function quickSaveActiveTab() {
     await rebuildMenu(); // 结构没变，保险起见同步一次
     return flashBadge('✓');
   } catch (e) {
-    __bootErr('quickSave', e);
+    console.warn('[private-vault] 快捷键收藏失败：', e);
     return flashBadge('✕');
   }
 }
@@ -171,7 +159,7 @@ async function rebuildMenu() {
       });
     }
   } catch (e) {
-    __bootErr('contextMenus.create', e);
+    console.warn('[private-vault] 右键菜单创建失败：', e);
   }
 }
 
@@ -180,15 +168,6 @@ safeAddListener(chrome.runtime, 'onInstalled', 'onInstalled', async () => {
   // 重复 create 相同 id 会抛错导致 SW 后续事件注册失败。
   // rebuildMenu 内部先 removeAll 再重建，保证幂等。
   await rebuildMenu();
-
-  // 诊断标记：右键菜单已注册 —— 若 popup 诊断区显示"未注册"，说明后台 SW 加载失败
-  try {
-    const meta = await PV.store.getMeta();
-    meta.menuRegistered = true;
-    await PV.store.setMeta(meta);
-  } catch (e) {
-    __bootErr('onInstalled.meta', e);
-  }
 });
 
 // popup 数据变化（收藏/建删改名/移动/导入/解锁/锁定）后请求重建菜单
@@ -253,12 +232,8 @@ safeAddListener(chrome.runtime, 'onStartup', 'onStartup', async () => {
   // 确保"默认不启用"的语义在任何场景下都不被绕过。
   await PV.store.setSessionUnlocked(null);
 
-  // 诊断标记：SW 被唤醒（浏览器启动）——用于确认后台是否正常加载
   const meta = await PV.store.getMeta();
-  meta.lastStartup = Date.now();
-  await PV.store.setMeta(meta);
-
-  // 读取上次私有会话的启用时间点 T0（只有未清除时才会残留，meta 已在上方声明）
+  // 读取上次私有会话的启用时间点 T0（只有未清除时才会残留）
   if (!meta.t0) return; // 没有未清除的私有会话，什么都不用做
 
   try {
@@ -278,24 +253,15 @@ safeAddListener(chrome.runtime, 'onStartup', 'onStartup', async () => {
 /* ================= 2. 私有历史采集 ================= */
 
 safeAddListener(chrome.history, 'onVisited', 'onVisited', async (item) => {
-  // 诊断记录：每次事件都写一条"最近采集"结果（成功或失败原因），
-  // popup 设置页的"诊断区"直接展示，排障时无需打开 DevTools。
-  const diag = { t: Date.now(), url: item.url, ok: false, count: 0, err: '' };
-
   // 未解锁（私有模式未启用）时直接忽略：历史正常留在浏览器原生记录里
   let key;
   try {
     key = await PV.store.getSessionKey();
   } catch (e) {
-    diag.err = 'getSessionKey:' + e.message;
-    await writeDiag(diag);
+    console.warn('[private-vault] 采集：读取会话密钥失败：', e);
     return;
   }
-  if (!key) {
-    diag.err = 'locked(未解锁或session无密钥)';
-    await writeDiag(diag);
-    return;
-  }
+  if (!key) return;
 
   try {
     // 读加密 vault -> 解密 -> 追加一条 -> 加密写回
@@ -306,8 +272,7 @@ safeAddListener(chrome.history, 'onVisited', 'onVisited', async (item) => {
         vault = await PV.crypto.decryptJson(key, blob);
       } catch (e) {
         // 解密失败（理论上只有密钥丢失才会发生），放弃本次采集，避免损坏数据
-        diag.err = 'decrypt:' + e.message;
-        await writeDiag(diag);
+        console.warn('[private-vault] 采集：解密失败，放弃本次：', e);
         return;
       }
     }
@@ -320,11 +285,7 @@ safeAddListener(chrome.history, 'onVisited', 'onVisited', async (item) => {
 
     // 简单去重：同一 URL 在 3 秒内的连续 visit 只保留一条，避免刷屏
     const last = vault.history[vault.history.length - 1];
-    if (last && last.url === rec.url && Date.now() - rec.visitTime < 3000) {
-      diag.err = 'dup(与上一条重复)';
-      await writeDiag(diag);
-      return;
-    }
+    if (last && last.url === rec.url && Date.now() - rec.visitTime < 3000) return;
 
     vault.history.push(rec);
 
@@ -334,22 +295,7 @@ safeAddListener(chrome.history, 'onVisited', 'onVisited', async (item) => {
     if (vault.history.length > 5000) vault.history.splice(0, vault.history.length - 5000);
 
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(key, vault));
-    diag.ok = true;
-    diag.count = vault.history.length;
-    await writeDiag(diag);
   } catch (e) {
-    diag.err = 'err:' + e.message;
-    await writeDiag(diag);
+    console.warn('[private-vault] 历史采集失败：', e);
   }
 });
-
-/** 把最近一次采集结果写入 meta（供 popup 诊断区显示）；失败不影响主流程 */
-async function writeDiag(diag) {
-  try {
-    const meta = await PV.store.getMeta();
-    meta.lastCapture = diag;
-    await PV.store.setMeta(meta);
-  } catch (e) {
-    console.warn('[private-vault] 写入诊断失败：', e.message);
-  }
-}

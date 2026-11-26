@@ -491,30 +491,6 @@ async function renderSettings() {
   // 只有存在警告文本时才显示警告框
   const warn = $('set-warn');
   warn.classList.toggle('hidden', !warn.textContent.trim());
-
-  // ---- 诊断区：直接展示后台状态，无需 DevTools ----
-  try {
-    const boot = await PV.store.read('pv_sw_boot', null);
-    $('diag-swboot').textContent = boot ? fmtTime(boot.t) : '未启动';
-    $('diag-swerr').textContent = (boot && boot.errors && boot.errors.length)
-      ? boot.errors.join(' | ')
-      : '无';
-    $('diag-swerr').style.color = (boot && boot.errors && boot.errors.length) ? '#e53935' : '#4caf50';
-  } catch (e) {
-    $('diag-swboot').textContent = '读取失败';
-  }
-  $('diag-startup').textContent = meta.lastStartup ? fmtTime(meta.lastStartup) : '从未触发';
-  $('diag-menu').textContent = meta.menuRegistered ? '已注册' : '未注册';
-  const cap = meta.lastCapture;
-  $('diag-capture').textContent = cap
-    ? (cap.ok ? `OK(${cap.count}条) ${cap.url}` : `${cap.err} ${cap.url}`)
-    : '无记录（SW 从未收到 onVisited）';
-  try {
-    const blob = await PV.store.getVaultBlob();
-    $('diag-blob').textContent = blob ? `存在(${(blob.data.length / 2 / 1024).toFixed(1)} KB)` : '不存在';
-  } catch (e) {
-    $('diag-blob').textContent = '读取失败';
-  }
 }
 
 /* ---- 收藏：当前标签页（先选择目标文件夹再入库） ---- */

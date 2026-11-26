@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "私有收藏与历史",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "密码保护的私有收藏与历史：收藏/历史存入扩展内部（AES-GCM 加密），支持树形文件夹管理，退出私有会话时清除启用时间点之后的浏览器原生历史。界面以侧边栏常驻，切页不关闭，便于连续收藏。",
   "minimum_chrome_version": "102",
   "permissions": [
