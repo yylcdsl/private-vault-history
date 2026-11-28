@@ -749,8 +749,94 @@ $('import-file').addEventListener('change', async (e) => {
   }
 });
 
-/* ---- 修改密码：跳转 options 页 ---- */
-$('btn-change-pwd').addEventListener('click', () => chrome.runtime.openOptionsPage());
+/* ---- 修改密码：侧边栏内联展开，不跳转独立页面（无需关闭窗口） ---- */
+$('btn-change-pwd').addEventListener('click', () => {
+  const panel = $('pwd-panel');
+  const showing = !panel.classList.contains('hidden');
+  if (showing) { hidePwdPanel(); return; }
+  $('cp-msg').textContent = '';
+  $('cp-msg').className = 'msg';
+  ['cp-old', 'cp-new1', 'cp-new2'].forEach((id) => { $(id).value = ''; });
+  panel.classList.remove('hidden');
+  $('cp-old').focus();
+});
+
+function hidePwdPanel() {
+  $('pwd-panel').classList.add('hidden');
+  ['cp-old', 'cp-new1', 'cp-new2'].forEach((id) => { $(id).value = ''; });
+  $('cp-msg').textContent = '';
+  $('cp-msg').className = 'msg';
+}
+
+$('cp-cancel').addEventListener('click', hidePwdPanel);
+
+$('cp-save').addEventListener('click', async () => {
+  const msg = $('cp-msg');
+  msg.className = 'msg';
+  msg.textContent = '';
+  const oldPwd = $('cp-old').value;
+  const n1 = $('cp-new1').value;
+  const n2 = $('cp-new2').value;
+
+  if (!oldPwd) { msg.textContent = '请输入当前密码。'; msg.className = 'msg err'; return; }
+  if (n1.length < 8) { msg.textContent = '新密码至少 8 位。'; msg.className = 'msg err'; return; }
+  if (n1 !== n2) { msg.textContent = '两次新密码不一致。'; msg.className = 'msg err'; return; }
+
+  const btn = $('cp-save');
+  btn.disabled = true;
+  btn.textContent = '处理中...';
+  try {
+    // 1) 校验当前密码（防止他人误改）
+    const settings = await PV.store.getSettings();
+    if (!settings) throw new Error('尚未设置密码');
+    const hash = await PV.crypto.deriveAuthHash(oldPwd, settings.saltPwd, settings.iterations);
+    if (!PV.crypto.timingSafeEqualHex(hash, settings.authHash)) {
+      msg.textContent = '当前密码错误。';
+      msg.className = 'msg err';
+      return;
+    }
+
+    // 2) 生成新盐，派生新哈希与新密钥
+    const saltPwd = PV.crypto.randomHex(16);
+    const saltKey = PV.crypto.randomHex(16);
+    const newAuthHash = await PV.crypto.deriveAuthHash(n1, saltPwd, settings.iterations);
+    const newKey = await PV.crypto.deriveDataKey(n1, saltKey, settings.iterations);
+
+    // 3) 取存储里最新的密文解密（后台可能刚采集了新历史），再用新密钥加密写回
+    let latest = vault;
+    const blob = await PV.store.getVaultBlob();
+    if (blob) {
+      try {
+        latest = await PV.crypto.decryptJson(currentKey, blob);
+      } catch (_) {
+        latest = vault; // 解密异常时退回内存副本，不阻塞改密
+      }
+    }
+    await PV.store.setVaultBlob(await PV.crypto.encryptJson(newKey, latest));
+    await PV.store.setSettings({
+      authHash: newAuthHash,
+      saltPwd,
+      saltKey,
+      iterations: settings.iterations
+    });
+
+    // 4) 更新内存密钥与 session 密钥（否则后台历史采集仍用旧密钥，会解密失败）
+    vault = latest;
+    currentKey = newKey;
+    await PV.store.setSessionUnlocked(newKey);
+
+    msg.textContent = '密码已修改，现有数据已用新密码重新加密。';
+    msg.className = 'msg ok';
+    ['cp-old', 'cp-new1', 'cp-new2'].forEach((id) => { $(id).value = ''; });
+    await renderSettings();
+  } catch (e) {
+    msg.textContent = '修改失败：' + e.message;
+    msg.className = 'msg err';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '确认修改';
+  }
+});
 
 /* ---- 清空全部私有数据（保留密码设置） ---- */
 $('btn-clear-all').addEventListener('click', async () => {

@@ -287,6 +287,21 @@
         <button id="btn-change-pwd" class="ghost">修改密码</button>
         <button id="btn-clear-all" class="danger">清空全部私有数据</button>
       </div>
+
+      <!-- 修改密码（内联展开，不跳转独立页面） -->
+      <div id="pwd-panel" class="hidden" style="margin-top:10px;padding:10px;background:#f5f8fb;border-radius:8px;">
+        <div style="font-weight:600;font-size:12px;color:#37474f;margin-bottom:6px;">修改密码</div>
+        <div style="font-size:11px;color:#90a4ae;margin-bottom:8px;">现有收藏与历史将用新密码重新加密。</div>
+        <input type="password" id="cp-old" placeholder="当前密码">
+        <input type="password" id="cp-new1" placeholder="新密码（至少 8 位）">
+        <input type="password" id="cp-new2" placeholder="确认新密码">
+        <div class="msg" id="cp-msg"></div>
+        <div class="btn-group">
+          <button id="cp-save">确认修改</button>
+          <button id="cp-cancel" class="ghost">取消</button>
+        </div>
+      </div>
+
       <input type="file" id="import-file" accept=".json,application/json" class="hidden">
     </div>
   </div>

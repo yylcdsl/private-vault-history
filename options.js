@@ -153,5 +153,22 @@ $('btn-wipe').addEventListener('click', async () => {
   }
 });
 
+/* ================= 关闭本页 ================= */
+// 用 chrome.tabs.getCurrent + remove 关闭自身标签页（window.close() 对非脚本
+// 打开的标签页会被浏览器拒绝，这里走 tabs API 更可靠）。
+$('btn-close-page').addEventListener('click', () => {
+  try {
+    chrome.tabs.getCurrent((tab) => {
+      if (tab && tab.id != null) {
+        chrome.tabs.remove(tab.id);
+      } else {
+        window.close();
+      }
+    });
+  } catch (e) {
+    window.close();
+  }
+});
+
 /* ================= 启动 ================= */
 renderStatus();

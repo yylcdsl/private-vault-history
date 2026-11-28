@@ -14,6 +14,8 @@
       background: #fafafa;
     }
     h1 { font-size: 16px; margin-bottom: 4px; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .head button { padding: 6px 10px; font-size: 12px; flex-shrink: 0; }
     .desc { color: #78909c; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
     section {
       background: #fff;
@@ -53,7 +55,10 @@
   </style>
 </head>
 <body>
-  <h1>私有收藏与历史 · 设置</h1>
+  <div class="head">
+    <h1>私有收藏与历史 · 设置</h1>
+    <button id="btn-close-page" class="ghost" title="关闭本设置页">✕ 关闭</button>
+  </div>
   <div class="desc">
     本页所有操作都需要输入当前密码。<br>
     <b>密码无法找回</b>：忘记密码将永远无法读取/导出私有数据。
