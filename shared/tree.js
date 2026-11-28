@@ -179,6 +179,37 @@
     return true;
   }
 
+  /**
+   * 把节点移到 targetId 之前(before)/之后(after)，允许跨父级。
+   * 拖拽排序主用：既能同级重排，也能把子文件夹拖出到上层/根级。
+   * 校验：源/目标存在、不同节点、目标不在源自身子树内。
+   */
+  function moveRelative(tree, id, targetId, where) {
+    var f = find(tree.tree, id);
+    var t = find(tree.tree, targetId);
+    if (!f || !t || id === targetId) return false;
+    // 目标是源自身后代：移动会形成环，拒绝
+    if (f.node.type === 'folder' && isDescendant(tree.tree, id, targetId)) return false;
+
+    var fList = f.parent ? f.parent.children : tree.tree;
+    var node = fList.splice(f.index, 1)[0];
+    var tList = t.parent ? t.parent.children : tree.tree;
+    var idx = tList.indexOf(t.node);
+    if (idx < 0) { fList.splice(f.index, 0, node); return false; } // 异常回滚
+    tList.splice(where === 'before' ? idx : idx + 1, 0, node);
+    return true;
+  }
+
+  /** 把节点移到根级末尾（拖到列表空白处用） */
+  function moveToRoot(tree, id) {
+    var f = find(tree.tree, id);
+    if (!f) return false;
+    if (!f.parent) return false; // 已在根级
+    f.parent.children.splice(f.index, 1);
+    tree.tree.push(f.node);
+    return true;
+  }
+
   PV.tree = {
     newId: newId,
     normalize: normalize,
@@ -193,6 +224,8 @@
     rename: rename,
     remove: remove,
     move: move,
-    reorder: reorder
+    reorder: reorder,
+    moveRelative: moveRelative,
+    moveToRoot: moveToRoot
   };
 })();

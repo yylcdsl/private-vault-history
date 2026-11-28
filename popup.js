@@ -355,10 +355,11 @@ function bindDrag(li, node) {
   li.addEventListener('dragover', (e) => {
     if (!draggingId) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
     const zone = dropZone(li, node, e.clientY);
-    li.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into');
-    li.classList.add(zone.cls);
+    const valid = canDrop(draggingId, node, zone.where);
+    e.dataTransfer.dropEffect = valid ? 'move' : 'none';
+    clearRowHighlight(li);
+    li.classList.add(valid ? zone.cls : 'drag-invalid');
   });
 
   li.addEventListener('dragleave', () => clearRowHighlight(li));
@@ -367,7 +368,9 @@ function bindDrag(li, node) {
     e.preventDefault();
     if (!draggingId) return;
     const zone = dropZone(li, node, e.clientY);
-    void handleDrop(draggingId, node.id, zone.where);
+    const id = draggingId;
+    if (!canDrop(id, node, zone.where)) return; // 非法落点：不处理，仅提示
+    void handleDrop(id, node.id, zone.where);
   });
 
   li.addEventListener('dragend', () => {
@@ -390,21 +393,67 @@ function dropZone(li, node, clientY) {
     : { cls: 'drag-over-after', where: 'after' };
 }
 
+/** 落点是否合法（用于光标反馈与提交前拦截） */
+function canDrop(sourceId, target, where) {
+  if (!sourceId || sourceId === target.id) return false;
+  // 目标是源自身后代：任何落法都会形成环
+  if (PV.tree.isDescendant(vault.bookmarks.tree, sourceId, target.id)) return false;
+  if (where === 'into') return target.type === 'folder';
+  return true;
+}
+
 function clearRowHighlight(li) {
-  li.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into');
+  li.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into', 'drag-invalid');
 }
 
 function clearAllDragHighlight() {
-  document.querySelectorAll('#bm-list .drag-over-before, #bm-list .drag-over-after, #bm-list .drag-over-into')
-    .forEach((el) => el.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into'));
+  document.querySelectorAll('#bm-list li')
+    .forEach((el) => el.classList.remove('drag-over-before', 'drag-over-after', 'drag-over-into', 'drag-invalid', 'dragging'));
+  $('bm-list').classList.remove('root-drop');
 }
+
+/* ---- 列表空白处：拖到这里 = 移到根目录末尾 ---- */
+(function initRootDropZone() {
+  const listEl = $('bm-list');
+  const isBlank = (t) => t === listEl || (t.classList && t.classList.contains('empty'));
+
+  listEl.addEventListener('dragover', (e) => {
+    if (!draggingId || !isBlank(e.target)) return;
+    // 已在根级的节点无需再"移到根目录"
+    const f = PV.tree.find(vault.bookmarks.tree, draggingId);
+    if (f && !f.parent) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    listEl.classList.add('root-drop');
+  });
+
+  listEl.addEventListener('dragleave', (e) => {
+    if (isBlank(e.target)) listEl.classList.remove('root-drop');
+  });
+
+  listEl.addEventListener('drop', (e) => {
+    if (!draggingId || !isBlank(e.target)) return;
+    e.preventDefault();
+    const id = draggingId;
+    listEl.classList.remove('root-drop');
+    void handleDrop(id, null, 'root');
+  });
+})();
 
 async function handleDrop(sourceId, targetId, where) {
   let ok = false;
   if (where === 'into') {
     ok = PV.tree.move(vault.bookmarks, sourceId, targetId);
+    if (ok) openFolders.add(targetId); // 放入后展开，便于看到结果
+  } else if (where === 'root') {
+    ok = PV.tree.moveToRoot(vault.bookmarks, sourceId);
   } else {
-    ok = PV.tree.reorder(vault.bookmarks, sourceId, targetId, where);
+    // 前后插入：跨层级也允许（子文件夹可拖出到上层/根级）
+    ok = PV.tree.moveRelative(vault.bookmarks, sourceId, targetId, where);
+    if (ok) {
+      const t = PV.tree.find(vault.bookmarks.tree, targetId);
+      if (t && t.parent) openFolders.add(t.parent.id); // 展开落点所在文件夹
+    }
   }
   if (ok) {
     await saveVault();

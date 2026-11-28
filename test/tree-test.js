@@ -158,5 +158,37 @@ console.log('[8] 同级重排');
   ok(!T.reorder(tree, u2.id, u2.id, 'before'), '拖到自身被拒');
 }
 
+/* ---- 9. 跨层级落位 moveRelative / 移到根级 ---- */
+console.log('[9] 跨层级落位（拖出文件夹）');
+{
+  const tree = { v: 2, tree: [] };
+  const A = T.addFolder(tree, null, 'A');
+  const B = T.addFolder(tree, A.id, 'B');          // 嵌套在 A 内
+  const u1 = T.createUrl('u1', 'https://1.com');
+  T.addUrl(tree, A.id, u1);
+  const R = T.addFolder(tree, null, 'R');          // 另一个根级文件夹
+
+  // B 拖到根级 R 之前：应从 A 移出，成为根级节点
+  ok(T.moveRelative(tree, B.id, R.id, 'before'), '嵌套文件夹拖到根级行之前');
+  eq(tree.tree.map((n) => n.id).join(','), [A.id, B.id, R.id].join(','), 'B 已成为根级且在 R 之前');
+  eq(A.children.length, 1, 'A 内只剩 u1');
+
+  // 再拖入 A 内 u1 之后：应回到 A 内
+  ok(T.moveRelative(tree, B.id, u1.id, 'after'), '根级文件夹拖回文件夹内');
+  eq(A.children[A.children.length - 1].id, B.id, 'B 回到 A 末尾');
+
+  // 禁：拖到自身后代（A 拖到 B 的位置，B 在 A 内）
+  ok(!T.moveRelative(tree, A.id, B.id, 'before'), '禁止拖到自身后代之前');
+  ok(!T.moveRelative(tree, A.id, B.id, 'after'), '禁止拖到自身后代之后');
+
+  // 禁：拖到自身
+  ok(!T.moveRelative(tree, B.id, B.id, 'before'), '禁止拖到自身');
+
+  // moveToRoot：移到根级末尾
+  ok(T.moveToRoot(tree, B.id), '移到根级末尾成功');
+  eq(tree.tree[tree.tree.length - 1].id, B.id, 'B 位于根级末尾');
+  ok(!T.moveToRoot(tree, B.id), '已在根级时返回 false');
+}
+
 console.log('\n结果: ' + pass + ' 通过, ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
