@@ -103,7 +103,8 @@ $('setup-btn').addEventListener('click', async () => {
   const p1 = $('setup-pwd1').value;
   const p2 = $('setup-pwd2').value;
 
-  if (p1.length < 8) { msg.textContent = '密码至少 8 位。'; msg.className = 'msg err'; return; }
+  // 密码长度不做限制（用户可任意设置），只要求非空
+  if (!p1) { msg.textContent = '请输入密码。'; msg.className = 'msg err'; return; }
   if (p1 !== p2) { msg.textContent = '两次输入不一致。'; msg.className = 'msg err'; return; }
 
   try {
@@ -779,7 +780,7 @@ $('cp-save').addEventListener('click', async () => {
   const n2 = $('cp-new2').value;
 
   if (!oldPwd) { msg.textContent = '请输入当前密码。'; msg.className = 'msg err'; return; }
-  if (n1.length < 8) { msg.textContent = '新密码至少 8 位。'; msg.className = 'msg err'; return; }
+  if (!n1) { msg.textContent = '请输入新密码。'; msg.className = 'msg err'; return; }
   if (n1 !== n2) { msg.textContent = '两次新密码不一致。'; msg.className = 'msg err'; return; }
 
   const btn = $('cp-save');

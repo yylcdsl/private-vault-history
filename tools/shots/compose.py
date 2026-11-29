@@ -87,7 +87,7 @@ def wrap(draw, text, f, max_w):
 
 SHOTS = [
     dict(raw='raw-1-setup.png', file='截图1-设置密码.png', eyebrow='首次使用',
-         title='设置一次密码，开启私有空间',
+         title='一次设密，开启私有空间',
          bullets=['本地派生密钥，密码不会保存也不会上传', '收藏与历史在此后只写入加密存储'],
          note='AES-256-GCM · PBKDF2 15 万次迭代'),
     dict(raw='raw-2-lock.png', file='截图2-解锁.png', eyebrow='默认锁定',

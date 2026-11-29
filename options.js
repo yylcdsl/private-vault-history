@@ -43,7 +43,7 @@ $('btn-change').addEventListener('click', async () => {
   const n1 = $('new-pwd1').value;
   const n2 = $('new-pwd2').value;
 
-  if (n1.length < 8) { msg.textContent = '新密码至少 8 位。'; msg.className = 'msg err'; return; }
+  if (!n1) { msg.textContent = '请输入新密码。'; msg.className = 'msg err'; return; }
   if (n1 !== n2) { msg.textContent = '两次新密码不一致。'; msg.className = 'msg err'; return; }
 
   try {

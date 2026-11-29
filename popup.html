@@ -222,9 +222,10 @@
     <h1>首次使用：设置密码</h1>
     <div class="desc">
       密码用于启用私有模式，并派生密钥加密你的私有收藏与历史。<br>
+      长度不限，可自行设置；密码越复杂，被猜中的风险越低。<br>
       <b>注意：密码无法找回，忘记后将永远无法读取私有数据。</b>
     </div>
-    <input type="password" id="setup-pwd1" placeholder="设置密码（至少 8 位）">
+    <input type="password" id="setup-pwd1" placeholder="设置密码">
     <input type="password" id="setup-pwd2" placeholder="确认密码">
     <button id="setup-btn" style="width:100%;">设置并启用</button>
     <div class="msg" id="setup-msg"></div>
@@ -293,7 +294,7 @@
         <div style="font-weight:600;font-size:12px;color:#37474f;margin-bottom:6px;">修改密码</div>
         <div style="font-size:11px;color:#90a4ae;margin-bottom:8px;">现有收藏与历史将用新密码重新加密。</div>
         <input type="password" id="cp-old" placeholder="当前密码">
-        <input type="password" id="cp-new1" placeholder="新密码（至少 8 位）">
+        <input type="password" id="cp-new1" placeholder="新密码">
         <input type="password" id="cp-new2" placeholder="确认新密码">
         <div class="msg" id="cp-msg"></div>
         <div class="btn-group">
