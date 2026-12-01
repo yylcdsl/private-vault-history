@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私政策 · 私有收藏与历史</title>
+<style>
+  :root { --ink:#22303c; --muted:#5b6b7a; --line:#e3e9ef; --blue:#1565c0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    font: 15px/1.85 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink); background:#f7f9fb; padding:40px 20px 80px;
+  }
+  main { max-width: 780px; margin:0 auto; background:#fff; border:1px solid var(--line);
+          border-radius:14px; padding:40px 44px; }
+  h1 { font-size:26px; letter-spacing:.5px; }
+  .meta { color:var(--muted); font-size:13px; margin:10px 0 28px; padding-bottom:20px;
+          border-bottom:1px solid var(--line); }
+  h2 { font-size:17px; margin:30px 0 10px; padding-left:10px; border-left:3px solid var(--blue); }
+  p, li { color:#33424f; }
+  ul { padding-left:22px; margin:8px 0; }
+  li { margin:5px 0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f2f6fa; font-weight:600; }
+  code { background:#f2f6fa; padding:1px 5px; border-radius:4px; font-size:13px; }
+  footer { max-width:780px; margin:24px auto 0; color:var(--muted); font-size:12.5px; text-align:center; }
+  @media (max-width:640px) { main { padding:26px 20px; } h1 { font-size:22px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>隐私政策</h1>
+  <div class="meta">
+    适用扩展：私有收藏与历史（Private Vault &amp; History）<br>
+    最后更新：2026-11-28
+  </div>
+
+  <p>本扩展是纯本地运行的浏览器扩展。本政策说明扩展如何收集、存储、使用与清除用户数据，覆盖开发者在商店页面所做的全部数据处理声明。</p>
+
+  <h2>一、总体原则</h2>
+  <ul>
+    <li><b>无网络请求</b>：扩展不发起任何远程请求，不连接任何服务器，不提供账号注册、登录或云同步。</li>
+    <li><b>无遥测、无广告、无第三方分析</b>：不收集使用统计、设备信息或行为数据。</li>
+    <li><b>数据仅存于本机</b>：收藏与历史只保存在当前浏览器的扩展存储中，不会发送给开发者或任何第三方。</li>
+    <li><b>不出售、不共享</b>：不向任何第三方出售、出租或共享用户数据。</li>
+  </ul>
+
+  <h2>二、扩展处理的数据</h2>
+  <table>
+    <tr><th>数据类型</th><th>说明</th><th>存储位置</th></tr>
+    <tr><td>私有收藏</td><td>用户主动收藏的网页标题、网址、所属文件夹</td><td>扩展本地存储（加密密文）</td></tr>
+    <tr><td>私有历史</td><td>私有会话期间访问过的网页标题、网址、访问时间</td><td>扩展本地存储（加密密文）</td></tr>
+    <tr><td>密码派生材料</td><td>由用户密码经 PBKDF2 派生的认证哈希与盐；密码本身不保存</td><td>本地存储（不可逆哈希与随机盐）</td></tr>
+    <tr><td>会话密钥</td><td>解锁时派生的数据密钥，用于加解密</td><td>仅内存级会话存储，浏览器重启即清空</td></tr>
+    <tr><td>备份文件</td><td>用户主动导出的明文 JSON 备份，由用户自行保管</td><td>用户本机文件系统</td></tr>
+  </table>
+
+  <h2>三、加密方式</h2>
+  <ul>
+    <li>用户密码经 <code>PBKDF2</code>（150,000 次迭代、双盐）派生数据密钥；</li>
+    <li>收藏与历史以 <code>AES-GCM-256</code> 加密后写入本地存储；</li>
+    <li>数据密钥仅存在于内存与会话存储，不落盘、不外传；</li>
+    <li>忘记密码无法找回，加密数据将永久不可读。</li>
+  </ul>
+
+  <h2>四、浏览器原生历史的处理</h2>
+  <ul>
+    <li>私有模式启用期间，访问记录同时进入浏览器原生历史（受浏览器接口限制，扩展无法提前拦截）；</li>
+    <li>用户点击「清除原生历史并退出」时，扩展按启用时间点到当前时刻的区间调用浏览器历史接口删除对应记录；</li>
+    <li>浏览器重启时，若上次会话未正常清除，扩展会在启动时兜底清除同一区间；</li>
+    <li>该清除作用于整个浏览器配置文件的时间段记录，期间其他普通窗口的浏览也一并删除；</li>
+    <li>最近关闭的标签页、地址栏联想、新标签页热门站点不在浏览器历史接口范围内，清除后可能短暂残留。</li>
+  </ul>
+
+  <h2>五、数据清除与卸载</h2>
+  <ul>
+    <li><b>锁定</b>：保留扩展内收藏与历史，仅清除会话密钥，回到锁定界面。</li>
+    <li><b>清除并退出</b>：删除启用时间点之后的浏览器原生历史，并回到锁定界面。</li>
+    <li><b>清空全部私有数据</b>：删除扩展内全部收藏与历史密文。</li>
+    <li><b>卸载扩展</b>：扩展内数据随扩展一并删除且不可恢复，卸载前请先导出备份。</li>
+  </ul>
+
+  <h2>六、权限与用途对照</h2>
+  <table>
+    <tr><th>权限</th><th>用途</th></tr>
+    <tr><td><code>history</code></td><td>采集私有会话期间的访问记录；按用户操作删除指定时间段的原生历史</td></tr>
+    <tr><td><code>storage</code></td><td>在本机保存加密后的收藏与历史、设置与元数据</td></tr>
+    <tr><td><code>contextMenus</code></td><td>在网页/链接右键菜单中提供「加入私有收藏」入口</td></tr>
+    <tr><td><code>activeTab</code></td><td>收藏时读取当前页面的标题与网址</td></tr>
+    <tr><td><code>tabs</code></td><td>在侧边栏获取当前活动标签页信息用于收藏；点击收藏项时打开目标网址</td></tr>
+    <tr><td><code>sidePanel</code></td><td>在浏览器侧边栏展示常驻操作界面</td></tr>
+    <tr><td><code>unlimitedStorage</code></td><td>避免收藏/历史条数受浏览器本地存储配额限制</td></tr>
+  </table>
+
+  <h2>七、政策更新与联系</h2>
+  <p>本政策随扩展版本更新，重要变更会在商店提交说明中一并说明。如对本政策有疑问，可通过商店页面的开发者联系方式反馈。</p>
+</main>
+<footer>私有收藏与历史 · 纯本地运行，无网络请求</footer>
+</body>
+</html>
