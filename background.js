@@ -37,22 +37,76 @@ function safeAddListener(root, name, stage, fn) {
   }
 }
 
-/* ================= 0-A. 界面形态：侧边栏常驻 + 快捷键一键收藏 ================= */
+/* ================= 0-A. 界面形态：侧边栏 / 弹出面板（用户可选） ================= */
 
-// 点扩展图标直接打开侧边栏。侧边栏是窗口级常驻面板：
-// 切到任何网页、点击页面都不会关闭，可连续收藏。
-try {
-  if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
-    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
-      .catch((e) => console.warn('[private-vault] setPanelBehavior 失败：', e));
+// 两种界面形态，选择保存在 pv_settings.uiMode：
+//  - sidepanel（默认）：点图标打开窗口级侧边栏，切页不关闭，便于连续收藏
+//  - popup：点图标弹出独立小面板（也作为侧边栏不可用时的兜底）
+// 切换通过 chrome.action.setPopup + chrome.sidePanel.setPanelBehavior 即时生效：
+// 只有当 action 没有默认 popup 时，点击才会触发 onClicked，所以两种形态互斥设置。
+const UI_MODE_SIDEPANEL = 'sidepanel';
+const UI_MODE_POPUP = 'popup';
+
+/** 读取已保存的形态，缺省按侧边栏 */
+async function readUiMode() {
+  try {
+    const s = PV && PV.store ? await PV.store.getSettings() : null;
+    return s && s.uiMode === UI_MODE_POPUP ? UI_MODE_POPUP : UI_MODE_SIDEPANEL;
+  } catch (e) {
+    return UI_MODE_SIDEPANEL;
   }
-} catch (e) {
-  console.warn('[private-vault] sidePanel 不可用：', e);
 }
 
-// 兜底：浏览器不支持 sidePanel 时，点图标打开独立小窗口。
-// 独立窗口是真正的浏览器窗口，失去焦点也不会自动关闭。
+/** 把形态落到浏览器行为上（幂等，可重复调用） */
+async function applyUiMode(mode) {
+  const m = mode === UI_MODE_POPUP ? UI_MODE_POPUP : UI_MODE_SIDEPANEL;
+  try {
+    if (chrome.action && chrome.action.setPopup) {
+      await chrome.action.setPopup({ popup: m === UI_MODE_POPUP ? 'popup.html' : '' });
+    }
+  } catch (e) {
+    console.warn('[private-vault] action.setPopup 失败：', e);
+  }
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: m === UI_MODE_SIDEPANEL });
+    }
+  } catch (e) {
+    console.warn('[private-vault] sidePanel.setPanelBehavior 失败：', e);
+  }
+  try {
+    if (chrome.action && chrome.action.setTitle) {
+      await chrome.action.setTitle({
+        title: m === UI_MODE_POPUP ? '私有收藏与历史（点击弹出面板）' : '私有收藏与历史（点击打开侧边栏）'
+      });
+    }
+  } catch (e) { /* 忽略：仅影响提示文案 */ }
+}
+
+/** 打开独立小窗口：popup 形态，或侧边栏 API 不可用时的兜底 */
+async function openFloatingPanel() {
+  try {
+    await chrome.windows.create({
+      url: chrome.runtime.getURL('popup.html'),
+      type: 'popup',
+      width: 420,
+      height: 720
+    });
+  } catch (e) {
+    console.warn('[private-vault] windows.create 失败：', e);
+  }
+}
+
+// Service Worker 每次唤醒都按已保存的形态恢复一次，成本极低。
+readUiMode().then(applyUiMode);
+
 safeAddListener(chrome.action, 'onClicked', 'action.onClicked', async () => {
+  const mode = await readUiMode();
+  // popup 形态下点击通常由浏览器直接弹窗，这里不会触发；保底再判一次。
+  if (mode === UI_MODE_POPUP) {
+    await openFloatingPanel();
+    return;
+  }
   if (chrome.sidePanel && chrome.sidePanel.open) {
     try {
       const win = await chrome.windows.getLastFocused();
@@ -62,16 +116,7 @@ safeAddListener(chrome.action, 'onClicked', 'action.onClicked', async () => {
       console.warn('[private-vault] sidePanel.open 失败：', e);
     }
   }
-  try {
-    await chrome.windows.create({
-      url: chrome.runtime.getURL('popup.html'),
-      type: 'popup',
-      width: 420,
-      height: 680
-    });
-  } catch (e) {
-    console.warn('[private-vault] windows.create 失败：', e);
-  }
+  await openFloatingPanel();
 });
 
 /** 图标角标短暂反馈：✓ 成功 / ✕ 失败 / 锁 未解锁 */
@@ -168,6 +213,8 @@ safeAddListener(chrome.runtime, 'onInstalled', 'onInstalled', async () => {
   // 重复 create 相同 id 会抛错导致 SW 后续事件注册失败。
   // rebuildMenu 内部先 removeAll 再重建，保证幂等。
   await rebuildMenu();
+  // 装完/重载后按用户保存的界面形态恢复一次
+  await applyUiMode(await readUiMode());
 });
 
 // popup 数据变化（收藏/建删改名/移动/导入/解锁/锁定）后请求重建菜单
@@ -177,6 +224,13 @@ safeAddListener(chrome.runtime, 'onMessage', 'onMessage', (msg, sender, sendResp
       .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false }));
     return true; // 异步响应
+  }
+  // 用户在设置里切换「界面形态」后，由后台立即把行为改到浏览器上
+  if (msg && msg.type === 'pv-apply-ui-mode') {
+    applyUiMode(msg.mode)
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
   }
   return false;
 });

@@ -30,7 +30,25 @@ globalThis.chrome = {
   },
   runtime: {
     onStartup: { addListener: (fn) => { globalThis.__onStartup = fn; } },
-    onInstalled: { addListener: (fn) => { globalThis.__onInstalled = fn; } }
+    onInstalled: { addListener: (fn) => { globalThis.__onInstalled = fn; } },
+    onMessage: { addListener: (fn) => { globalThis.__onMessage = fn; } }
+  },
+  // 界面形态相关：只记录调用参数，供断言检查
+  action: {
+    onClicked: { addListener: (fn) => { globalThis.__onActionClicked = fn; } },
+    setPopup: async (o) => { globalThis.__popup = o.popup; },
+    setTitle: async (o) => { globalThis.__title = o.title; },
+    setBadgeText: async () => {},
+    setBadgeBackgroundColor: async () => {},
+    setIcon: async () => {}
+  },
+  windows: {
+    getLastFocused: async () => ({ id: 1 }),
+    create: async (o) => { globalThis.__createdWindow = o; }
+  },
+  sidePanel: {
+    open: async (o) => { globalThis.__panelOpen = o; },
+    setPanelBehavior: async (o) => { globalThis.__behavior = o; }
   },
   history: {
     onVisited: { addListener: (fn) => { globalThis.__onVisited = fn; } },
@@ -73,6 +91,23 @@ if (!globalThis.PV || !globalThis.PV.store || !globalThis.PV.crypto) {
   if (globalThis.__onInstalled) await globalThis.__onInstalled({ reason: 'install' });
   const meta = (await chrome.storage.local.get('pv_meta')).pv_meta || {};
   console.log('[3] onInstalled 后 menuRegistered:', meta.menuRegistered === true ? '已注册(true)' : '未注册(' + meta.menuRegistered + ')');
+
+  // 6.5) 界面形态：默认应按侧边栏生效（无默认 popup + 点图标开侧边栏）
+  console.log('[3.5] 默认形态 setPopup=', JSON.stringify(globalThis.__popup),
+    '| openPanelOnActionClick=', globalThis.__behavior && globalThis.__behavior.openPanelOnActionClick,
+    '| title=', globalThis.__title);
+
+  // 6.6) 切换到弹出面板：写 uiMode + 走 popup 同样的消息，再用同一消息切回侧边栏
+  const s = (await chrome.storage.local.get('pv_settings')).pv_settings || { authHash: 'x', saltPwd: 'x', saltKey: 'x', iterations: 150000 };
+  s.uiMode = 'popup';
+  await chrome.storage.local.set({ pv_settings: s });
+  const call = (mode) => new Promise((res) => globalThis.__onMessage({ type: 'pv-apply-ui-mode', mode }, {}, res));
+  const r1 = await call('popup');
+  console.log('[3.6] 切到弹出面板 setPopup=', JSON.stringify(globalThis.__popup),
+    '| openPanelOnActionClick=', globalThis.__behavior.openPanelOnActionClick, '| resp=', JSON.stringify(r1));
+  const r2 = await call('sidepanel');
+  console.log('[3.7] 切回侧边栏 setPopup=', JSON.stringify(globalThis.__popup),
+    '| openPanelOnActionClick=', globalThis.__behavior.openPanelOnActionClick, '| resp=', JSON.stringify(r2));
 
   // 7) 模拟解锁：真实派生数据密钥 -> export JWK -> 写入 storage.session
   const key = await globalThis.PV.crypto.deriveDataKey('test-pass', '00'.repeat(16), 150000);

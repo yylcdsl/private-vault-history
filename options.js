@@ -170,5 +170,51 @@ $('btn-close-page').addEventListener('click', () => {
   }
 });
 
+/* ================= 界面形态 ================= */
+// 与 popup 设置页共用 pv_settings.uiMode；本页无需密码即可调整（未解锁时也能改）。
+
+const UI_MODE_HINTS = {
+  sidepanel: '点扩展图标打开左侧常驻面板，切页不关闭。',
+  popup: '点扩展图标弹出独立小面板，点到别处即关闭。'
+};
+
+async function renderUiMode() {
+  let mode = 'sidepanel';
+  try {
+    const s = await PV.store.getSettings();
+    if (s && s.uiMode === 'popup') mode = 'popup';
+  } catch (e) { /* 忽略：读取失败按默认显示 */ }
+  document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => { rb.checked = rb.value === mode; });
+  const msg = $('msg-ui');
+  if (msg && !msg.textContent.trim()) msg.textContent = UI_MODE_HINTS[mode];
+}
+
+document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => {
+  rb.addEventListener('change', async () => {
+    if (!rb.checked) return;
+    const msg = $('msg-ui');
+    const m = rb.value === 'popup' ? 'popup' : 'sidepanel';
+    try {
+      const s = await PV.store.getSettings();
+      if (!s) {
+        msg.textContent = '尚未设置密码，先完成首次初始化再切换。';
+        msg.className = 'msg err';
+        return;
+      }
+      s.uiMode = m;
+      await PV.store.setSettings(s);
+      msg.textContent = '已切换为' + (m === 'popup' ? '弹出面板' : '侧边栏') + '：' + UI_MODE_HINTS[m];
+      msg.className = 'msg ok';
+      try {
+        await chrome.runtime.sendMessage({ type: 'pv-apply-ui-mode', mode: m });
+      } catch (e) { /* 后台未唤醒时忽略，下次启动会重新应用 */ }
+    } catch (e) {
+      msg.textContent = '切换失败：' + e.message;
+      msg.className = 'msg err';
+    }
+  });
+});
+
 /* ================= 启动 ================= */
 renderStatus();
+renderUiMode();

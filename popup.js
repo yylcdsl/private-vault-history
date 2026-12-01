@@ -620,7 +620,47 @@ async function renderSettings() {
   // 只有存在警告文本时才显示警告框
   const warn = $('set-warn');
   warn.classList.toggle('hidden', !warn.textContent.trim());
+  await renderUiMode();
 }
+
+/* ---- 界面形态：侧边栏 / 弹出面板（两者共用同一套数据与功能） ---- */
+const UI_MODE_HINTS = {
+  sidepanel: '点扩展图标打开左侧常驻面板，切页不关闭。',
+  popup: '点扩展图标弹出独立小面板，点到别处即关闭。'
+};
+
+async function renderUiMode() {
+  let mode = 'sidepanel';
+  try {
+    const s = await PV.store.getSettings();
+    if (s && s.uiMode === 'popup') mode = 'popup';
+  } catch (e) { /* 忽略：读取失败时按默认侧边栏显示 */ }
+  document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => { rb.checked = rb.value === mode; });
+  const hint = $('ui-mode-hint');
+  if (hint) hint.textContent = UI_MODE_HINTS[mode];
+}
+
+async function setUiMode(mode) {
+  const m = mode === 'popup' ? 'popup' : 'sidepanel';
+  const s = await PV.store.getSettings();
+  if (!s) return;
+  s.uiMode = m;
+  await PV.store.setSettings(s);
+  const hint = $('ui-mode-hint');
+  if (hint) hint.textContent = UI_MODE_HINTS[m];
+  // 立即让后台改掉点图标的行为（失败不影响已保存的设置，下次启动会重新应用）
+  try {
+    await chrome.runtime.sendMessage({ type: 'pv-apply-ui-mode', mode: m });
+  } catch (e) {
+    console.warn('[private-vault] 通知后台切换界面形态失败：', e);
+  }
+}
+
+document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => {
+  rb.addEventListener('change', () => {
+    if (rb.checked) setUiMode(rb.value).catch((e) => console.warn('[private-vault] 保存界面形态失败：', e));
+  });
+});
 
 /* ---- 收藏：当前标签页（先选择目标文件夹再入库） ---- */
 $('bm-add').addEventListener('click', async () => {

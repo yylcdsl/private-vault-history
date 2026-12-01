@@ -52,6 +52,8 @@
     .msg.ok { color: #2e7d32; }
     .kv { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; }
     .kv .k { color: #78909c; }
+    .opt { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 12px; color: #37474f; cursor: pointer; line-height: 1.5; }
+    .opt input { margin-top: 2px; accent-color: #1565c0; }
   </style>
 </head>
 <body>
@@ -69,6 +71,15 @@
     <h2>状态</h2>
     <div class="kv"><span class="k">密码</span><span id="st-pwd">-</span></div>
     <div class="kv"><span class="k">私有数据</span><span id="st-data">-</span></div>
+  </section>
+
+  <!-- 界面形态 -->
+  <section>
+    <h2>界面形态</h2>
+    <div class="desc">决定点击扩展图标时打开什么；两种形态功能与数据完全相同，随时可切换。</div>
+    <label class="opt"><input type="radio" name="ui-mode" value="sidepanel"> 侧边栏：常驻窗口左侧，切页不关闭，适合连续收藏</label>
+    <label class="opt"><input type="radio" name="ui-mode" value="popup"> 弹出面板：点图标弹出小窗口，点到别处即关闭</label>
+    <div class="msg" id="msg-ui"></div>
   </section>
 
   <!-- 修改密码 -->
