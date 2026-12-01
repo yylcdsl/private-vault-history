@@ -65,4 +65,6 @@
 
 ## 6. 隐私政策 URL
 
-填第 3 步托管的公开地址（须能匿名访问、正文完整）。
+https://yylcdsl.github.io/private-vault-history/
+
+已验证：匿名可访问、HTTP 200、正文完整。
