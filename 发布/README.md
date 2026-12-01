@@ -146,11 +146,11 @@
 
 ## 6. Edge 商店提交记录
 
-- 提交日期：2026-12-01；状态：`In review`（审核中，官方口径最长 7 个工作日）
+- 提交日期：2026-12-01；**状态：`Live`（已上架）**，审核当日通过
 - 版本：0.3.10；Category Productivity；Visibility Public；Languages English (United States)（描述为中文）
 - **Store ID**：`0RDCKBNJH278`
-- **CRX ID**：后台 `Extension identity` 里的 32 位小写字母串（截图截断，待审核通过后照原样回填）
+- **CRX ID**：`bofpnpkgkjoifbmiocnajpchhbadfmia`
 - Product ID：`fa5e56be-24db-492f-8dbd-211a77883b65`
-- 商店页 URL：审核通过后由后台给出，形如 `https://microsoftedge.microsoft.com/addons/detail/{CRX ID}`
+- **商店页 URL**：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia （已验证 HTTP 200，页面标题为“私有收藏与历史 - Microsoft Edge Add-ons”）
 - 注意：Edge 上架的 ID 与 Chrome 侧的 `agkjfdjoiigifaoa` **不同**——Edge 会用自家密钥重新签名；两端数据不互通，迁移靠导出/导入备份
-- 审核通过后回填：本文件此节、根 `README.md`、`商店提交速查.md`
+- 上线初期商店搜索索引未收录（新扩展需 1–3 天 + 无安装量权重），先用直链分发；后续版本可加 `_locales` 声明 zh-CN 以改善中文搜索命中
