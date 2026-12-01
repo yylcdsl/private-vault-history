@@ -1,0 +1,18 @@
+{
+  "extensionName": {
+    "message": "Private Vault & History",
+    "description": "Extension name shown in the browser and the store"
+  },
+  "extensionDescription": {
+    "message": "Password-protected private bookmarks and history, AES-256 encrypted on your device. Folder trees, one-click history cleanup.",
+    "description": "One-line description (<=132 characters)"
+  },
+  "actionTitle": {
+    "message": "Private Vault & History (click to open)",
+    "description": "Toolbar icon tooltip"
+  },
+  "quickSaveDescription": {
+    "message": "Save the current page to the root folder",
+    "description": "Shortcut command description"
+  }
+}

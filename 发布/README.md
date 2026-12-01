@@ -8,7 +8,7 @@
 
 | 路径 | 用途 |
 |---|---|
-| `01-上传包/private-vault-history.zip` | 直接上传商店的扩展包（v0.3.10，仅代码 + 图标，无测试/签名/说明文件） |
+| `01-上传包/private-vault-history.zip` | 直接上传商店的扩展包（v0.3.11，含 _locales 双语清单，仅代码 + 图标，无测试/签名/说明文件） |
 | `02-图形/截图1~5-*.png` | 1280×800 商店截图，两个商店通用 |
 | `02-图形/商店图标-128.png` | Chrome 商店图标（128×128） |
 | `02-图形/徽标-300x300.png` | Edge 扩展徽标（300×300，Edge 必填） |
@@ -41,7 +41,7 @@
 
 ### 1.2 上传包
 - 「包」页签：上传 `01-上传包/private-vault-history.zip`
-- 上传成功后会解析出名称、版本 0.3.10、权限列表，核对一遍再下一步
+- 上传成功后会解析出名称、版本 0.3.11、权限列表，核对一遍再下一步
 
 ### 1.3 可用性
 - 可见性：**公开**
@@ -130,11 +130,11 @@
 ## 4. 提交前 30 秒自检
 
 - [ ] zip 里没有 `dist.pem`、`.crx`、`test/`、`.bat`、`.reg`（当前包已清理）
-- [ ] 版本号与要发布的一致（当前 0.3.10）
+- [ ] 版本号与要发布的一致（当前 0.3.11）
 - [ ] 在干净的 Chrome/Edge 里加载 `dist` 走一遍：设密 → 收藏 → 选目录 → 拖拽 → 清除退出
 - [ ] 界面形态各试一次：默认点图标开侧边栏；设置里切「弹出面板」后点图标弹小窗口，切回即时恢复
 - [ ] 隐私政策链接在无痕窗口里能打开
-- [ ] 截图与实际界面一致（本包截图基于 v0.3.10 界面）
+- [ ] 截图与实际界面一致（本包截图基于 v0.3.10 界面，0.3.11 仅改发清单，界面未变）
 
 ---
 
@@ -154,3 +154,10 @@
 - **商店页 URL**：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia （已验证 HTTP 200，页面标题为“私有收藏与历史 - Microsoft Edge Add-ons”）
 - 注意：Edge 上架的 ID 与 Chrome 侧的 `agkjfdjoiigifaoa` **不同**——Edge 会用自家密钥重新签名；两端数据不互通，迁移靠导出/导入备份
 - 上线初期商店搜索索引未收录（新扩展需 1–3 天 + 无安装量权重），先用直链分发；后续版本可加 `_locales` 声明 zh-CN 以改善中文搜索命中
+## 7. 0.3.11 双语包（待更新上传）
+
+- 改动：`manifest.json` 加 `default_locale: zh_CN`，name/description/default_title/命令说明改为 `__MSG_*`；新增 `_locales/zh_CN/messages.json`、`_locales/en/messages.json`
+- 目的：Edge 现在能识别出中文语言，可在后台给商店详情**新增「中文（简体）」语言行**，改善中文搜索命中；Chrome 侧同样按浏览器语言显示中文名或英文名
+- 产物：`dist`、`dist.crx`（88.9KB）、`private-vault-history.zip`（83.5KB、**17 项**）
+- Edge 更新流程：`Extension overview → Update` → 上传新 zip（0.3.11）→ `Store listings` 点 `Add a language` 选「中文(简体)」，把 `05-Edge上传填写表.md` 的中文文案/截图/logo 填进去 → `Publish`
+- 注意：0.3.10 已 `Live`，更新提交同样要走认证；更新期间旧版本继续在架

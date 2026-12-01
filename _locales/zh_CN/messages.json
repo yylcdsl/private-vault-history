@@ -1,0 +1,18 @@
+{
+  "extensionName": {
+    "message": "私有收藏与历史",
+    "description": "扩展在浏览器与商店中显示的名称"
+  },
+  "extensionDescription": {
+    "message": "密码保护的私有收藏与历史：收藏与浏览记录加密存于本机，支持树形文件夹；退出时清除相应时段的原生历史。默认弹出面板，也可切侧边栏。",
+    "description": "扩展的一句话说明（≤132 字符）"
+  },
+  "actionTitle": {
+    "message": "私有收藏与历史（点击弹出面板）",
+    "description": "工具栏图标的悬浮提示"
+  },
+  "quickSaveDescription": {
+    "message": "把当前页一键收藏到根目录（连续收藏最快）",
+    "description": "快捷键的命令说明"
+  }
+}

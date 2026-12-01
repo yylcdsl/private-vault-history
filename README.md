@@ -14,11 +14,21 @@
 | 原生历史隔离 | 启用时记录时间点 T0；点"清除原生历史并退出"后 `deleteRange(T0, now)` 清除该时间段原生历史；直接关浏览器由下次启动兜底自动清除 |
 | 默认不启用 | 会话密钥放 `storage.session`，浏览器重启自动清空（含崩溃），启动时 Service Worker 再显式复位一次 |
 
+## 获取与安装
+
+- **Edge 加载项商店**（已上架 v0.3.10，更新 0.3.11 审核中）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
+- **本地试用 / 开发**：`chrome://extensions`（Edge 为 `edge://extensions`）→ 打开"开发者模式" → "加载已解压的扩展程序" → 选仓库里的 `dist/`
+- 商店版与本地解压版是两套扩展 ID，数据不互通；迁移用扩展内的"导出备份 → 导入备份"
+- 扩展名与描述随浏览器语言显示：中文环境为「私有收藏与历史」，英文环境为「Private Vault & History」(`_locales/zh_CN`、`_locales/en`）
+
 ## 目录结构
 
 ```
 private-vault-history/
 ├── manifest.json        # MV3 清单（history/storage/contextMenus/activeTab/unlimitedStorage/sidePanel/tabs）
+├── _locales/
+│   ├── zh_CN/messages.json # 中文名称/描述/图标提示/命令说明
+│   └── en/messages.json    # 英文同上
 ├── background.js        # Service Worker：历史采集、启动兜底清除、右键收藏
 ├── popup.html / popup.js # 弹窗：设密 / 锁屏 / 收藏·历史·设置三页签
 ├── options.html / options.js # 设置页：改密 / 导出 / 导入 / 清空
