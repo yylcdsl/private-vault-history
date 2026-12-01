@@ -143,3 +143,14 @@
 - 改动代码 → 版本号 +0.0.1 → 重新打 zip → 后台上传「新版本」→ 审核通过自动更新
 - 商店安装是新扩展 ID，与开发者模式实例数据不通；迁移用导出备份 → 导入备份
 - `dist.pem` 是本地 CRX 的签名私钥，**不要上传、不要提交 Git、离线备份一份**
+
+## 6. Edge 商店提交记录
+
+- 提交日期：2026-12-01；状态：`In review`（审核中，官方口径最长 7 个工作日）
+- 版本：0.3.10；Category Productivity；Visibility Public；Languages English (United States)（描述为中文）
+- **Store ID**：`0RDCKBNJH278`
+- **CRX ID**：后台 `Extension identity` 里的 32 位小写字母串（截图截断，待审核通过后照原样回填）
+- Product ID：`fa5e56be-24db-492f-8dbd-211a77883b65`
+- 商店页 URL：审核通过后由后台给出，形如 `https://microsoftedge.microsoft.com/addons/detail/{CRX ID}`
+- 注意：Edge 上架的 ID 与 Chrome 侧的 `agkjfdjoiigifaoa` **不同**——Edge 会用自家密钥重新签名；两端数据不互通，迁移靠导出/导入备份
+- 审核通过后回填：本文件此节、根 `README.md`、`商店提交速查.md`
