@@ -46,7 +46,7 @@ globalThis.chrome = {
 // 3) mock importScripts：按扩展根目录相对路径 require 实际文件
 globalThis.importScripts = (...files) => {
   for (const f of files) {
-    const abs = path.join('D:/workspace/MyBrowerPlugin', f);
+    const abs = path.join('D:/workspace/private-vault-history', f);
     if (!fs.existsSync(abs)) throw new Error('importScripts 文件不存在: ' + abs);
     require(abs);
   }
@@ -54,7 +54,7 @@ globalThis.importScripts = (...files) => {
 
 // 4) 加载 background.js（执行顶层：探针 / importScripts / PV / 事件注册）
 try {
-  require('D:/workspace/MyBrowerPlugin/background.js');
+  require('D:/workspace/private-vault-history/background.js');
   console.log('[1] background.js 顶层加载: OK');
 } catch (e) {
   console.error('[1] background.js 顶层加载失败:', e);

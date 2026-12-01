@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const fs = require('fs');
-const pem = fs.readFileSync('D:/workspace/MyBrowerPlugin/dist.pem', 'utf8');
+const pem = fs.readFileSync('D:/workspace/private-vault-history/dist.pem', 'utf8');
 const body = pem.replace(/-----[^-]+-----/g, '').trim();
 const der = Buffer.from(body, 'base64');
 const keyObj = crypto.createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });

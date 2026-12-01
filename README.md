@@ -16,7 +16,7 @@
 ## 目录结构
 
 ```
-MyBrowerPlugin/
+private-vault-history/
 ├── manifest.json        # MV3 清单（history/storage/contextMenus/activeTab/unlimitedStorage/sidePanel/tabs）
 ├── background.js        # Service Worker：历史采集、启动兜底清除、右键收藏
 ├── popup.html / popup.js # 弹窗：设密 / 锁屏 / 收藏·历史·设置三页签
@@ -33,7 +33,7 @@ MyBrowerPlugin/
 
 1. 打开 Chrome / Edge，地址栏输入 `chrome://extensions`（Edge 为 `edge://extensions`）
 2. 右上角打开「开发者模式」
-3. 点「加载已解压的扩展程序」，选择目录 `D:\workspace\MyBrowerPlugin`
+3. 点「加载已解压的扩展程序」，选择目录 `D:\workspace\private-vault-history`
 4. 工具栏固定扩展图标，点击即可使用
 
 ## 使用流程
