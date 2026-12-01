@@ -37,23 +37,25 @@ function safeAddListener(root, name, stage, fn) {
   }
 }
 
-/* ================= 0-A. 界面形态：侧边栏 / 弹出面板（用户可选） ================= */
+/* ================= 0-A. 界面形态：弹出面板（默认）/ 侧边栏（可选） ================= */
 
 // 两种界面形态，选择保存在 pv_settings.uiMode：
-//  - sidepanel（默认）：点图标打开窗口级侧边栏，切页不关闭，便于连续收藏
-//  - popup：点图标弹出独立小面板（也作为侧边栏不可用时的兜底）
+//  - popup（默认）：点图标弹出独立小面板，与老式扩展习惯一致
+//  - sidepanel：点图标打开窗口级侧边栏，切页不关闭，便于连续收藏
 // 切换通过 chrome.action.setPopup + chrome.sidePanel.setPanelBehavior 即时生效：
 // 只有当 action 没有默认 popup 时，点击才会触发 onClicked，所以两种形态互斥设置。
+// manifest 里 action.default_popup 指向 popup.html，保证"装完即默认弹窗"（SW 未唤醒也能用）。
 const UI_MODE_SIDEPANEL = 'sidepanel';
 const UI_MODE_POPUP = 'popup';
+const UI_MODE_DEFAULT = UI_MODE_POPUP;
 
-/** 读取已保存的形态，缺省按侧边栏 */
+/** 读取已保存的形态，缺省按弹出面板 */
 async function readUiMode() {
   try {
     const s = PV && PV.store ? await PV.store.getSettings() : null;
-    return s && s.uiMode === UI_MODE_POPUP ? UI_MODE_POPUP : UI_MODE_SIDEPANEL;
+    return s && s.uiMode === UI_MODE_SIDEPANEL ? UI_MODE_SIDEPANEL : UI_MODE_DEFAULT;
   } catch (e) {
-    return UI_MODE_SIDEPANEL;
+    return UI_MODE_DEFAULT;
   }
 }
 

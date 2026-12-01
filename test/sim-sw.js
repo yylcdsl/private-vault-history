@@ -92,21 +92,21 @@ if (!globalThis.PV || !globalThis.PV.store || !globalThis.PV.crypto) {
   const meta = (await chrome.storage.local.get('pv_meta')).pv_meta || {};
   console.log('[3] onInstalled 后 menuRegistered:', meta.menuRegistered === true ? '已注册(true)' : '未注册(' + meta.menuRegistered + ')');
 
-  // 6.5) 界面形态：默认应按侧边栏生效（无默认 popup + 点图标开侧边栏）
+  // 6.5) 界面形态：默认应为弹出面板（action 带默认 popup，且不点图标开侧边栏）
   console.log('[3.5] 默认形态 setPopup=', JSON.stringify(globalThis.__popup),
     '| openPanelOnActionClick=', globalThis.__behavior && globalThis.__behavior.openPanelOnActionClick,
     '| title=', globalThis.__title);
 
-  // 6.6) 切换到弹出面板：写 uiMode + 走 popup 同样的消息，再用同一消息切回侧边栏
+  // 6.6) 切到侧边栏 -> 再切回弹出面板（走与设置页相同的消息）
   const s = (await chrome.storage.local.get('pv_settings')).pv_settings || { authHash: 'x', saltPwd: 'x', saltKey: 'x', iterations: 150000 };
-  s.uiMode = 'popup';
+  s.uiMode = 'sidepanel';
   await chrome.storage.local.set({ pv_settings: s });
   const call = (mode) => new Promise((res) => globalThis.__onMessage({ type: 'pv-apply-ui-mode', mode }, {}, res));
-  const r1 = await call('popup');
-  console.log('[3.6] 切到弹出面板 setPopup=', JSON.stringify(globalThis.__popup),
+  const r1 = await call('sidepanel');
+  console.log('[3.6] 切到侧边栏 setPopup=', JSON.stringify(globalThis.__popup),
     '| openPanelOnActionClick=', globalThis.__behavior.openPanelOnActionClick, '| resp=', JSON.stringify(r1));
-  const r2 = await call('sidepanel');
-  console.log('[3.7] 切回侧边栏 setPopup=', JSON.stringify(globalThis.__popup),
+  const r2 = await call('popup');
+  console.log('[3.7] 切回弹出面板 setPopup=', JSON.stringify(globalThis.__popup),
     '| openPanelOnActionClick=', globalThis.__behavior.openPanelOnActionClick, '| resp=', JSON.stringify(r2));
 
   // 7) 模拟解锁：真实派生数据密钥 -> export JWK -> 写入 storage.session

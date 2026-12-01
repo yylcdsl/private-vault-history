@@ -19,7 +19,7 @@ FEATURES
 · Private history: records visits while private mode is on; searchable, individually deletable, capped at 5,000 entries
 · Clean exit: one click removes native browser history from the moment you unlocked until now, then locks the vault
 · Locked by default: after a browser restart the vault is locked again and requires your password
-· Choose the layout: a persistent side panel (default, stays open while you browse) or a compact popup; switch anytime, same data and features
+· Choose the layout: a compact popup (default) or a persistent side panel that stays open while you browse; switch anytime, same data and features
 · Shortcut: Alt+Shift+S saves the current page to the root folder
 · Backup: export/import a plaintext JSON backup to move your data
 

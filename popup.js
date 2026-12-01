@@ -630,18 +630,18 @@ const UI_MODE_HINTS = {
 };
 
 async function renderUiMode() {
-  let mode = 'sidepanel';
+  let mode = 'popup';
   try {
     const s = await PV.store.getSettings();
-    if (s && s.uiMode === 'popup') mode = 'popup';
-  } catch (e) { /* 忽略：读取失败时按默认侧边栏显示 */ }
+    if (s && s.uiMode === 'sidepanel') mode = 'sidepanel';
+  } catch (e) { /* 忽略：读取失败时按默认弹出面板显示 */ }
   document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => { rb.checked = rb.value === mode; });
   const hint = $('ui-mode-hint');
   if (hint) hint.textContent = UI_MODE_HINTS[mode];
 }
 
 async function setUiMode(mode) {
-  const m = mode === 'popup' ? 'popup' : 'sidepanel';
+  const m = mode === 'sidepanel' ? 'sidepanel' : 'popup';
   const s = await PV.store.getSettings();
   if (!s) return;
   s.uiMode = m;

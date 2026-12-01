@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "私有收藏与历史",
-  "version": "0.3.9",
-  "description": "密码保护的私有收藏与历史：收藏/历史存入扩展内部（AES-GCM 加密），支持树形文件夹管理，退出私有会话时清除启用时间点之后的浏览器原生历史。界面可选侧边栏常驻或弹出面板，侧边栏切页不关闭，便于连续收藏。",
+  "version": "0.3.10",
+  "description": "密码保护的私有收藏与历史：收藏/历史存入扩展内部（AES-GCM 加密），支持树形文件夹管理，退出私有会话时清除启用时间点之后的浏览器原生历史。界面默认弹出面板，也可切换为侧边栏常驻（切页不关闭，便于连续收藏）。",
   "minimum_chrome_version": "102",
   "permissions": [
     "history",
@@ -20,7 +20,8 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "私有收藏与历史",
+    "default_title": "私有收藏与历史（点击弹出面板）",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16-locked.png",
       "48": "icons/icon48-locked.png"

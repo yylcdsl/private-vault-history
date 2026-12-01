@@ -179,11 +179,11 @@ const UI_MODE_HINTS = {
 };
 
 async function renderUiMode() {
-  let mode = 'sidepanel';
+  let mode = 'popup';
   try {
     const s = await PV.store.getSettings();
-    if (s && s.uiMode === 'popup') mode = 'popup';
-  } catch (e) { /* 忽略：读取失败按默认显示 */ }
+    if (s && s.uiMode === 'sidepanel') mode = 'sidepanel';
+  } catch (e) { /* 忽略：读取失败按默认弹出面板显示 */ }
   document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => { rb.checked = rb.value === mode; });
   const msg = $('msg-ui');
   if (msg && !msg.textContent.trim()) msg.textContent = UI_MODE_HINTS[mode];
@@ -193,7 +193,7 @@ document.querySelectorAll('input[name="ui-mode"]').forEach((rb) => {
   rb.addEventListener('change', async () => {
     if (!rb.checked) return;
     const msg = $('msg-ui');
-    const m = rb.value === 'popup' ? 'popup' : 'sidepanel';
+    const m = rb.value === 'sidepanel' ? 'sidepanel' : 'popup';
     try {
       const s = await PV.store.getSettings();
       if (!s) {

@@ -65,7 +65,7 @@ const history = [
   const blob = await C.encryptJson(key, { bookmarks: tree, history });
   const jwk = await crypto.subtle.exportKey('jwk', key);
 
-  const settings = { authHash, saltPwd, saltKey, iterations: C.ITERATIONS };
+  const settings = { authHash, saltPwd, saltKey, iterations: C.ITERATIONS, uiMode: 'popup' };
   const meta = { t0: now - 3 * 60 * 60 * 1000, lastClearTime: null, failCount: 0, failUntil: 0 };
 
   const base = { local: { pv_settings: settings, pv_meta: meta } };
