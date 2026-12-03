@@ -26,6 +26,13 @@ async function readVault(key) {
   return PV.crypto.decryptJson(key, blob);
 }
 
+/** 统计树中网址条数（不含文件夹） */
+function countUrls(nodes) {
+  let c = 0;
+  for (const n of nodes) c += n.type === 'folder' ? countUrls(n.children || []) : 1;
+  return c;
+}
+
 /** 显示状态摘要（不泄露内容，只显示数据是否已加密存储） */
 async function renderStatus() {
   const settings = await PV.store.getSettings();
@@ -88,7 +95,10 @@ $('btn-export').addEventListener('click', async () => {
     const key = await authAndGetKey($('exp-pwd').value);
     if (!key) { msg.textContent = '密码错误。'; msg.className = 'msg err'; return; }
     const vault = await readVault(key);
-    const data = { exportedAt: Date.now(), bookmarks: vault.bookmarks, history: vault.history };
+    // 统一导出为 v2 树结构（旧的扁平数组备份读进来时也能正确迁移）
+    const bookmarks = PV.tree.normalize(vault.bookmarks);
+    const urls = countUrls(bookmarks.tree);
+    const data = { exportedAt: Date.now(), bookmarks: bookmarks, history: vault.history };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -96,7 +106,7 @@ $('btn-export').addEventListener('click', async () => {
     a.download = 'private-vault-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     URL.revokeObjectURL(url);
-    msg.textContent = `已导出 ${vault.bookmarks.length} 条收藏、${vault.history.length} 条历史（明文）。`;
+    msg.textContent = `已导出 ${urls} 条收藏、${vault.history.length} 条历史（明文）。`;
     msg.className = 'msg ok';
   } catch (e) {
     msg.textContent = '导出失败：' + e.message;
@@ -116,16 +126,22 @@ $('btn-import').addEventListener('click', async () => {
     if (!key) { msg.textContent = '密码错误。'; msg.className = 'msg err'; return; }
 
     const data = JSON.parse(await file.text());
-    if (!Array.isArray(data.bookmarks) || !Array.isArray(data.history)) {
-      throw new Error('备份格式不正确（缺少 bookmarks/history 数组）');
+    // 兼容两种备份：v2 树（{v:2,tree:[...]}）与旧版扁平数组
+    const bm = data.bookmarks;
+    const isTree = bm && !Array.isArray(bm) && Array.isArray(bm.tree);
+    if (!(Array.isArray(bm) || isTree) || !Array.isArray(data.history)) {
+      throw new Error('备份格式不正确（缺少 bookmarks/history）');
     }
     if (!confirm('导入将覆盖现有全部私有数据，确定吗？')) return;
 
+    const bookmarks = PV.tree.normalize(isTree ? bm : { v: 2, tree: bm });
+    const removed = PV.tree.dedupe(bookmarks); // 同一网址只保留一条
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(key, {
-      bookmarks: data.bookmarks,
+      bookmarks: bookmarks,
       history: data.history.slice(0, 5000)
     }));
-    msg.textContent = `导入成功：${data.bookmarks.length} 条收藏、${data.history.length} 条历史。`;
+    msg.textContent = `导入成功：${countUrls(bookmarks.tree)} 条收藏、${data.history.length} 条历史。`
+      + (removed ? `（已去掉 ${removed} 条重复收藏）` : '');
     msg.className = 'msg ok';
     renderStatus();
   } catch (e) {

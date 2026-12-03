@@ -1,4 +1,4 @@
-# Edge 加载项上传填写表（v0.3.11）
+# Edge 加载项上传填写表（v0.3.12）
 
 Partner Center → Edge → **Create new extension** 之后，按下面逐项复制。所有文案已在 `03-文案/` 里有原文，这里是按 Edge 表单顺序的对应关系。
 
@@ -9,7 +9,7 @@ Partner Center → Edge → **Create new extension** 之后，按下面逐项复
 
 ## 1. Packages（上传包）
 
-`发布\01-上传包\private-vault-history.zip`（17 项，83.5KB，manifest 版本 0.3.11，含 `_locales/zh_CN` 与 `_locales/en`）
+`发布\01-上传包\private-vault-history.zip`（17 项，85.8KB，manifest 版本 0.3.12，含 `_locales/zh_CN` 与 `_locales/en`）
 
 ## 2. Availability
 
@@ -77,7 +77,7 @@ https://yylcdsl.github.io/private-vault-history/
 ## 6. Notes for certification（英文粘贴，约 900 字符）
 
 ```
-Extension: Private Vault & History 0.3.11 (Manifest V3, localized name via _locales).
+Extension: Private Vault & History 0.3.12 (Manifest V3, localized name via _locales).
 
 What it does: a password-protected vault for bookmarks and private browsing history, encrypted on-device. No network requests, no remote code, no eval, no remote scripts — everything ships in the package.
 
@@ -101,4 +101,4 @@ Notes:
 
 - 点 `Publish` → 进入认证，官方口径最多 7 个工作日。
 - 状态变 `In the Store` 后可拿到 `https://microsoftedge.microsoft.com/addons/detail/{id}` 链接，回填 README 与 `发布/README.md`。
-- 后续更新：同一条目上传递增版本号的 zip（0.3.11 已备好，下版从 0.3.12 起）。
+- 后续更新：同一条目上传递增版本号的 zip（当前 0.3.12 已备好，下版从 0.3.13 起）。

@@ -64,12 +64,36 @@ async function loadVault() {
       vault = await PV.crypto.decryptJson(currentKey, blob);
       // 收藏统一规范化为树形结构（兼容旧版扁平数组）
       vault.bookmarks = PV.tree.normalize(vault.bookmarks);
+      // 历史版本可能存进了重复收藏：载入时清理一次，保证"一个 URL 只有一条"
+      const removed = PV.tree.dedupe(vault.bookmarks);
+      if (removed > 0) {
+        await saveVault();
+        showToast(`已清理 ${removed} 条重复收藏（同一网址只保留最早的一条）`);
+      }
     } catch (e) {
       vault = { bookmarks: { v: 2, tree: [] }, history: [] };
       $('main-badge').textContent = '解密失败';
     }
   }
   renderAll();
+}
+
+/** 轻提示：底部浮层，自动消失（不阻塞操作） */
+let toastTimer = null;
+function showToast(text, ms) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms || 2800);
+}
+
+/** 找到某收藏所在文件夹的展示名（根级返回"根目录"） */
+function folderLabel(parentId) {
+  if (!parentId) return '根目录';
+  const f = PV.tree.find(vault.bookmarks.tree, parentId);
+  return f && f.node.type === 'folder' ? f.node.name : '文件夹';
 }
 
 /** 把内存中的 vault 加密写回 storage.local */
@@ -672,9 +696,25 @@ $('bm-add').addEventListener('click', async () => {
       return;
     }
     const node = PV.tree.createUrl(tab.title || tab.url, tab.url);
+
+    // 收藏唯一：该网址已在收藏中，直接定位并提示，不再走文件夹选择
+    const dup = PV.tree.findUrl(vault.bookmarks, tab.url);
+    if (dup) {
+      if (dup.parentId) expandFolderPath(dup.parentId);
+      renderAll();
+      showToast(`这个页面已在收藏中（位于「${folderLabel(dup.parentId)}」），不重复添加`);
+      return;
+    }
+
     // 弹出文件夹选择器：根目录或任意文件夹
     openFolderPicker('收藏到文件夹', null, async (targetId) => {
-      PV.tree.addUrl(vault.bookmarks, targetId, node);
+      const res = PV.tree.addUrlUnique(vault.bookmarks, targetId, node);
+      if (!res.added) {
+        if (res.existingParentId) expandFolderPath(res.existingParentId);
+        renderAll();
+        showToast(`这个页面已在收藏中（位于「${folderLabel(res.existingParentId)}」），不重复添加`);
+        return;
+      }
       await saveVault();
       if (targetId) expandFolderPath(targetId); // 展开目标层级，让新收藏立即可见
       renderAll();
@@ -780,9 +820,10 @@ $('import-file').addEventListener('change', async (e) => {
       bookmarks: PV.tree.normalize(data.bookmarks),
       history: (data.history || []).slice(0, 5000)
     };
+    const removed = PV.tree.dedupe(vault.bookmarks); // 备份里可能有重复收藏，导入即去重
     await saveVault();
     renderAll();
-    alert('导入成功。');
+    alert('导入成功。' + (removed ? `\n已自动去掉 ${removed} 条重复收藏（同一网址只保留一条）。` : ''));
   } catch (err) {
     alert('导入失败：' + err.message);
   } finally {

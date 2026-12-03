@@ -16,7 +16,8 @@
 
 ## 获取与安装
 
-- **Edge 加载项商店**（已上架 v0.3.10，更新 0.3.11 审核中）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
+- **Edge 加载项商店**（已上架 v0.3.10；v0.3.12 待提交更新）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
+- **收藏唯一**：同一网址（忽略大小写、`#`片段与末尾根斜杠）全库只留一条。重复收藏时不新增，角标闪 `=`、面板弹轻提示并定位到已有条目；历史遗留的重复在载入/导入时自动清理。
 - **本地试用 / 开发**：`chrome://extensions`（Edge 为 `edge://extensions`）→ 打开"开发者模式" → "加载已解压的扩展程序" → 选仓库里的 `dist/`
 - 商店版与本地解压版是两套扩展 ID，数据不互通；迁移用扩展内的"导出备份 → 导入备份"
 - 扩展名与描述随浏览器语言显示：中文环境为「私有收藏与历史」，英文环境为「Private Vault & History」(`_locales/zh_CN`、`_locales/en`）
@@ -80,7 +81,7 @@ private-vault-history/
 2. **侧边栏**：点工具栏图标在窗口右侧打开常驻面板（`chrome.sidePanel`）。切到任何网页、点击页面都不关闭，可一路"收藏当前页 → 选目录"连续收藏。
    - 需要 Chrome/Edge 114+；低版本自动降级为"打开独立小窗口"，同样是真窗口、失去焦点不关闭。
    两种形态功能、数据完全一致，随时互换。
-3. **快捷键一键收藏**：`Alt+Shift+S` 直接把当前页收藏到根目录，完全不用打开任何界面；图标角标短暂反馈 ✓ 成功 / 锁 未解锁 / ✕ 失败。快捷键可在 `chrome://extensions/shortcuts` 改。
+3. **快捷键一键收藏**：`Alt+Shift+S` 直接把当前页收藏到根目录，完全不用打开任何界面；图标角标短暂反馈 ✓ 成功 / `=` 已收藏过 / 锁 未解锁 / ✕ 失败。快捷键可在 `chrome://extensions/shortcuts` 改。
 
 实现要点：两种形态互斥——`popup` 形态给 `chrome.action` 设 `default_popup`（浏览器直接弹窗、不触发 `onClicked`）；切换到 `sidepanel` 时用 `action.setPopup('')` 把 popup 清空，再用 `sidePanel.setPanelBehavior({openPanelOnActionClick:true})` 让点击打开侧边栏。后台每次唤醒都会按已保存的形态重新应用一次。
 

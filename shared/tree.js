@@ -108,6 +108,98 @@
     tree.tree.push(node);
   }
 
+  /* ===================== 收藏去重（URL 唯一） ===================== */
+
+  /**
+   * 归一化 URL 用于比较：忽略协议/主机的字母大小写、忽略末尾根斜杠、忽略 #片段。
+   * 保留 query（不同查询参数视为不同页面），保留路径本身。
+   */
+  function normalizeUrl(raw) {
+    if (!raw) return '';
+    var s = String(raw).trim();
+    if (!s) return '';
+    try {
+      var u = new URL(s);
+      u.hash = '';
+      var proto = u.protocol.toLowerCase();
+      var host = u.host.toLowerCase();
+      var path = u.pathname;
+      if (path === '/') path = '';
+      return proto + '//' + host + path + u.search;
+    } catch (e) {
+      // 非标准 URL（如 chrome-extension://、相对串）按原文比较
+      return s.toLowerCase();
+    }
+  }
+
+  /**
+   * 在全树中查找同 URL 的收藏。
+   * 返回 { node, parentId }（parentId 为 null 表示在根级）或 null。
+   */
+  function findUrl(tree, rawUrl) {
+    var target = normalizeUrl(rawUrl);
+    if (!target) return null;
+    var stack = [{ list: tree.tree || [], parentId: null }];
+    while (stack.length) {
+      var cur = stack.pop();
+      for (var i = 0; i < cur.list.length; i++) {
+        var n = cur.list[i];
+        if (!n) continue;
+        if (n.type === 'folder') {
+          stack.push({ list: n.children || [], parentId: n.id });
+        } else if (n.type === 'url' && normalizeUrl(n.url) === target) {
+          return { node: n, parentId: cur.parentId };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 收藏唯一入口：若该 URL 已在树中任何位置，则不新增。
+   * 返回 { added:true, node, parentId } 或 { added:false, existing, existingParentId }。
+   */
+  function addUrlUnique(tree, parentId, node) {
+    var dup = findUrl(tree, node.url);
+    if (dup) {
+      return { added: false, existing: dup.node, existingParentId: dup.parentId };
+    }
+    addUrl(tree, parentId, node);
+    return { added: true, node: node, parentId: parentId || null };
+  }
+
+  /**
+   * 清理历史遗留的重复收藏：按先序遍历保留每个 URL 的第一条，其余删除。
+   * 返回被删除的条数。
+   */
+  function dedupe(tree) {
+    var seen = Object.create(null);
+    var removed = 0;
+    var lists = [];
+    (function walk(nodes) {
+      lists.push(nodes);
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i] && nodes[i].type === 'folder') walk(nodes[i].children || []);
+      }
+    })(tree.tree || []);
+
+    lists.forEach(function (list) {
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var n = list[i];
+        if (!n || n.type !== 'url') { out.push(n); continue; }
+        var k = normalizeUrl(n.url);
+        if (!k) { out.push(n); continue; }
+        if (seen[k]) { removed++; continue; } // 后出现的重复项丢弃
+        seen[k] = true;
+        out.push(n);
+      }
+      list.length = 0;
+      Array.prototype.push.apply(list, out);
+    });
+    return removed;
+  }
+
   /** 新建文件夹（返回新节点）；parentId 为空时加到根级 */
   function addFolder(tree, parentId, name) {
     var folder = createFolder(name);
@@ -220,6 +312,10 @@
     createFolder: createFolder,
     createUrl: createUrl,
     addUrl: addUrl,
+    addUrlUnique: addUrlUnique,
+    findUrl: findUrl,
+    normalizeUrl: normalizeUrl,
+    dedupe: dedupe,
     addFolder: addFolder,
     rename: rename,
     remove: remove,

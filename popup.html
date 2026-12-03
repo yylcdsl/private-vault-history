@@ -217,6 +217,24 @@
       cursor: pointer;
     }
     #move-targets button:hover { background: #e3f2fd; color: #1565c0; }
+
+    /* 轻提示：收藏重复、清理提示等 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      max-width: 90%;
+      padding: 8px 12px;
+      background: rgba(38, 50, 56, .94);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.5;
+      text-align: center;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .22);
+      z-index: 99;
+    }
   </style>
 </head>
 <body>
@@ -327,6 +345,8 @@
       <button id="move-cancel" class="ghost" style="width:100%;">取消</button>
     </div>
   </div>
+
+  <div class="toast hidden" id="toast"></div>
 
   <script src="shared/crypto.js"></script>
   <script src="shared/store.js"></script>

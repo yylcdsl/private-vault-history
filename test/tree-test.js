@@ -190,5 +190,54 @@ console.log('[9] 跨层级落位（拖出文件夹）');
   ok(!T.moveToRoot(tree, B.id), '已在根级时返回 false');
 }
 
+/* ---- 10. URL 归一化与收藏唯一 ---- */
+console.log('[10] URL 归一化 / 唯一性 / 去重');
+{
+  // 归一化：去 #片段、统一大小写、去掉根斜杠、保留 query
+  eq(T.normalizeUrl('HTTPS://Example.COM/#top'), 'https://example.com', '小写化 + 去 #片段 + 去根斜杠');
+  eq(T.normalizeUrl('https://a.com/p/?x=1#f'), 'https://a.com/p/?x=1', '保留 query，去 hash');
+  eq(T.normalizeUrl('  https://b.com/x/  '), 'https://b.com/x/', '去首尾空白，非根路径斜杠保留');
+  eq(T.normalizeUrl(''), '', '空串 -> 空');
+}
+
+{
+  const tree = { v: 2, tree: [] };
+  const f = T.addFolder(tree, null, '资料');
+  const u1 = T.createUrl('示例', 'https://example.com/');
+  const r1 = T.addUrlUnique(tree, f.id, u1);
+  ok(r1.added === true, '首次收藏成功');
+  eq(tree.tree[0].children.length, 1, '落在指定文件夹内');
+
+  // 变体 URL（大写主机、带 hash、末尾多斜杠）应判定为同一条
+  const r2 = T.addUrlUnique(tree, null, T.createUrl('示例2', 'HTTPS://EXAMPLE.COM/#x'));
+  ok(r2.added === false, '同一网址的不同写法不重复入库');
+  eq(r2.existingParentId, f.id, '返回已有条目所在文件夹');
+  eq(tree.tree[0].children.length, 1, '树内仍只有 1 条');
+  eq(tree.tree.length, 1, '根级没有被塞进新条目');
+
+  const dup = T.findUrl(tree, 'https://example.com');
+  ok(dup && dup.node.id === r2.existing.id, 'findUrl 能定位已有条目');
+
+  ok(T.addUrlUnique(tree, null, T.createUrl('另一站', 'https://other.com')).added === true, '不同网址可正常添加');
+}
+
+{
+  // dedupe：先序保留第一条，返回删除条数；文件夹结构不受影响
+  const tree = { v: 2, tree: [] };
+  const A = T.addFolder(tree, null, 'A');
+  const B = T.addFolder(tree, null, 'B');
+  tree.tree.push(T.createUrl('根级 1', 'https://dup.com'));
+  T.addUrl(tree, A.id, T.createUrl('A 内', 'https://dup.com/'));
+  T.addUrl(tree, B.id, T.createUrl('B 内', 'https://dup.com#h'));
+  T.addUrl(tree, B.id, T.createUrl('B 唯一', 'https://unique.com'));
+  const removed = T.dedupe(tree);
+  eq(removed, 2, '删掉 2 条后出现的重复');
+  eq(tree.tree.length, 3, '根级剩 2 个文件夹 + 1 条网址');
+  eq(A.children.length, 0, 'A 内重复项被移除');
+  eq(B.children.length, 1, 'B 内只保留非重复的那条');
+  eq(B.children[0].url, 'https://unique.com', '保留的是非重复项');
+  eq(T.dedupe(tree), 0, '再次去重无变化');
+}
+
 console.log('\n结果: ' + pass + ' 通过, ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

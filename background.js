@@ -148,7 +148,12 @@ async function quickSaveActiveTab() {
     const blob = await PV.store.getVaultBlob();
     if (blob) vault = await PV.crypto.decryptJson(key, blob);
     vault.bookmarks = PV.tree.normalize(vault.bookmarks);
-    PV.tree.addUrl(vault.bookmarks, null, PV.tree.createUrl(tab.title || tab.url, tab.url));
+    PV.tree.dedupe(vault.bookmarks); // 顺手清理历史重复
+
+    // 收藏唯一：同 URL 已存在则不重复入库，角标显示 "=" 提示"已在收藏中"
+    const res = PV.tree.addUrlUnique(vault.bookmarks, null, PV.tree.createUrl(tab.title || tab.url, tab.url));
+    if (!res.added) return flashBadge('=');
+
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(key, vault));
     await rebuildMenu(); // 结构没变，保险起见同步一次
     return flashBadge('✓');
@@ -273,7 +278,12 @@ safeAddListener(chrome.contextMenus, 'onClicked', 'onClicked', async (info, tab)
 
     // 收藏统一走树形结构；旧版扁平数组自动迁移。targetFolderId 为空时进根目录
     vault.bookmarks = PV.tree.normalize(vault.bookmarks);
-    PV.tree.addUrl(vault.bookmarks, targetFolderId, PV.tree.createUrl(title, url));
+    PV.tree.dedupe(vault.bookmarks);
+    const res = PV.tree.addUrlUnique(vault.bookmarks, targetFolderId, PV.tree.createUrl(title, url));
+    if (!res.added) {
+      // 已在收藏中：不重复入库，角标 "=" 提示
+      return flashBadge('=');
+    }
 
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(key, vault));
   } catch (e) {
