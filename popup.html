@@ -218,6 +218,40 @@
     }
     #move-targets button:hover { background: #e3f2fd; color: #1565c0; }
 
+    /* ===== 密码输入浮层（备份密码，不依赖原生 prompt，避免弹窗失焦被关） ===== */
+    #ask-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.35);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #ask-panel {
+      width: min(300px, calc(100% - 24px));
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #ask-title { font-weight: 700; font-size: 13px; color: #263238; line-height: 1.4; }
+    #ask-input {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      border: 1px solid #cfd8dc;
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+    #ask-input:focus { outline: none; border-color: #1565c0; }
+    #ask-msg { font-size: 12px; color: #c62828; min-height: 14px; }
+    #ask-actions { display: flex; gap: 8px; }
+    #ask-actions button { flex: 1; }
+
     /* 轻提示：收藏重复、清理提示等 */
     .toast {
       position: fixed;
@@ -346,11 +380,25 @@
     </div>
   </div>
 
+  <!-- ========== 密码输入浮层（备份密码） ========== -->
+  <div id="ask-overlay" class="hidden">
+    <div id="ask-panel">
+      <div id="ask-title">输入密码</div>
+      <input id="ask-input" type="password" autocomplete="off" spellcheck="false">
+      <div id="ask-msg"></div>
+      <div id="ask-actions">
+        <button id="ask-cancel" class="ghost">取消</button>
+        <button id="ask-ok">确定</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast hidden" id="toast"></div>
 
   <script src="shared/crypto.js"></script>
   <script src="shared/store.js"></script>
   <script src="shared/tree.js"></script>
+  <script src="shared/backup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

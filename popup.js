@@ -96,6 +96,47 @@ function folderLabel(parentId) {
   return f && f.node.type === 'folder' ? f.node.name : '文件夹';
 }
 
+/**
+ * 站内密码输入浮层（备份密码用）。
+ * 不用原生 prompt：弹窗形态下原生对话框可能让窗口失焦被判为"点击外部"而关闭。
+ * 返回 Promise<string|null>，取消时为 null。
+ */
+function askPassword(title, placeholder) {
+  return new Promise((resolve) => {
+    const ov = $('ask-overlay');
+    const input = $('ask-input');
+    const okBtn = $('ask-ok');
+    const cancelBtn = $('ask-cancel');
+
+    $('ask-title').textContent = title || '输入密码';
+    input.value = '';
+    input.placeholder = placeholder || '密码';
+    $('ask-msg').textContent = '';
+    ov.classList.remove('hidden');
+    input.focus();
+
+    function finish(val) {
+      ov.classList.add('hidden');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      input.removeEventListener('keydown', onKey);
+      resolve(val);
+    }
+    function onOk() {
+      if (!input.value) { $('ask-msg').textContent = '密码不能为空。'; return; }
+      finish(input.value);
+    }
+    function onCancel() { finish(null); }
+    function onKey(e) {
+      if (e.key === 'Enter') { e.preventDefault(); onOk(); }
+      if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+    }
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    input.addEventListener('keydown', onKey);
+  });
+}
+
 /** 把内存中的 vault 加密写回 storage.local */
 async function saveVault() {
   await PV.store.setVaultBlob(await PV.crypto.encryptJson(currentKey, vault));
@@ -787,17 +828,25 @@ $('btn-clear-exit').addEventListener('click', async () => {
   }
 });
 
-/* ---- 导出备份（明文 JSON，需注意保管） ---- */
+/* ---- 导出备份（AES-256-GCM 加密的 JSON，密码不写入文件） ---- */
 $('btn-export').addEventListener('click', async () => {
   try {
-    const data = { exportedAt: Date.now(), bookmarks: vault.bookmarks, history: vault.history };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const pwd = await askPassword('设置备份密码（至少 6 位，可与解锁密码不同）', '备份密码');
+    if (pwd === null) return;                       // 用户取消
+    if (!pwd || pwd.length < 6) { alert('备份密码至少 6 位，请重新导出。'); return; }
+
+    const envelope = await PV.backup.create(
+      { bookmarks: PV.tree.normalize(vault.bookmarks), history: vault.history || [] },
+      pwd
+    );
+    const blob = new Blob([JSON.stringify(envelope)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'private-vault-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     URL.revokeObjectURL(url);
+    showToast('已导出加密备份（AES-256-GCM），文件里不含明文，也不含密码');
   } catch (e) {
     alert('导出失败：' + e.message);
   }
@@ -810,20 +859,39 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const text = await file.text();
-    const data = JSON.parse(text);
-    // 结构校验：必须含 bookmarks/history 字段（bookmarks 兼容旧数组或 v2 树）
-    if (!data.bookmarks || !Array.isArray(data.history)) {
-      throw new Error('备份文件格式不正确（缺少 bookmarks/history 字段）');
+    let data = JSON.parse(text);
+
+    // 加密备份：先要备份密码解开信封；旧版明文备份仍兼容
+    let bookmarksRaw, history, wasEncrypted = false;
+    if (PV.backup.isEncrypted(data)) {
+      wasEncrypted = true;
+      const pwd = await askPassword('该备份已加密，请输入导出时设置的备份密码', '备份密码');
+      if (pwd === null) return;
+      try {
+        data = await PV.backup.open(data, pwd);
+      } catch (err) {
+        throw new Error('解密失败：备份密码不对，或文件已损坏');
+      }
+      bookmarksRaw = data.bookmarks;
+      history = data.history;
+    } else {
+      if (!data.bookmarks || !Array.isArray(data.history)) {
+        throw new Error('备份文件格式不正确（既不是加密备份，也缺少 bookmarks/history）');
+      }
+      bookmarksRaw = data.bookmarks;
+      history = data.history;
     }
+
     if (!confirm('导入将覆盖当前全部私有数据，确定吗？')) return;
     vault = {
-      bookmarks: PV.tree.normalize(data.bookmarks),
-      history: (data.history || []).slice(0, 5000)
+      bookmarks: PV.tree.normalize(bookmarksRaw),
+      history: (history || []).slice(0, 5000)
     };
     const removed = PV.tree.dedupe(vault.bookmarks); // 备份里可能有重复收藏，导入即去重
     await saveVault();
     renderAll();
-    alert('导入成功。' + (removed ? `\n已自动去掉 ${removed} 条重复收藏（同一网址只保留一条）。` : ''));
+    alert('导入成功。' + (wasEncrypted ? '\n（已用备份密码解密）' : '\n（注意：该备份是未加密的旧格式）')
+      + (removed ? `\n已自动去掉 ${removed} 条重复收藏（同一网址只保留一条）。` : ''));
   } catch (err) {
     alert('导入失败：' + err.message);
   } finally {

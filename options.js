@@ -98,15 +98,20 @@ $('btn-export').addEventListener('click', async () => {
     // 统一导出为 v2 树结构（旧的扁平数组备份读进来时也能正确迁移）
     const bookmarks = PV.tree.normalize(vault.bookmarks);
     const urls = countUrls(bookmarks.tree);
-    const data = { exportedAt: Date.now(), bookmarks: bookmarks, history: vault.history };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+
+    const pwd = prompt('设置备份密码（用于以后导入时解密，可与登录密码不同）：');
+    if (pwd === null) return;
+    if (!pwd || pwd.length < 6) { msg.textContent = '备份密码至少 6 位。'; msg.className = 'msg err'; return; }
+
+    const envelope = await PV.backup.create({ bookmarks: bookmarks, history: vault.history || [] }, pwd);
+    const blob = new Blob([JSON.stringify(envelope)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'private-vault-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
     URL.revokeObjectURL(url);
-    msg.textContent = `已导出 ${urls} 条收藏、${vault.history.length} 条历史（明文）。`;
+    msg.textContent = `已导出 ${urls} 条收藏、${vault.history.length} 条历史（AES-256-GCM 加密，密码不写入文件）。`;
     msg.className = 'msg ok';
   } catch (e) {
     msg.textContent = '导出失败：' + e.message;
@@ -126,21 +131,40 @@ $('btn-import').addEventListener('click', async () => {
     if (!key) { msg.textContent = '密码错误。'; msg.className = 'msg err'; return; }
 
     const data = JSON.parse(await file.text());
-    // 兼容两种备份：v2 树（{v:2,tree:[...]}）与旧版扁平数组
-    const bm = data.bookmarks;
-    const isTree = bm && !Array.isArray(bm) && Array.isArray(bm.tree);
-    if (!(Array.isArray(bm) || isTree) || !Array.isArray(data.history)) {
-      throw new Error('备份格式不正确（缺少 bookmarks/history）');
+
+    // 加密备份先解信封；旧版明文备份仍兼容
+    let bookmarksRaw, history, wasEncrypted = false;
+    if (PV.backup.isEncrypted(data)) {
+      wasEncrypted = true;
+      const pwd = prompt('该备份已加密，请输入导出时设置的备份密码：');
+      if (pwd === null) return;
+      try {
+        const plain = await PV.backup.open(data, pwd);
+        bookmarksRaw = plain.bookmarks;
+        history = plain.history;
+      } catch (err) {
+        throw new Error('解密失败：备份密码不对，或文件已损坏');
+      }
+    } else {
+      // 兼容两种明文备份：v2 树（{v:2,tree:[...]}）与旧版扁平数组
+      const bm = data.bookmarks;
+      const isTree = bm && !Array.isArray(bm) && Array.isArray(bm.tree);
+      if (!(Array.isArray(bm) || isTree) || !Array.isArray(data.history)) {
+        throw new Error('备份格式不正确（既不是加密备份，也缺少 bookmarks/history）');
+      }
+      bookmarksRaw = isTree ? bm : { v: 2, tree: bm };
+      history = data.history;
     }
     if (!confirm('导入将覆盖现有全部私有数据，确定吗？')) return;
 
-    const bookmarks = PV.tree.normalize(isTree ? bm : { v: 2, tree: bm });
+    const bookmarks = PV.tree.normalize(bookmarksRaw);
     const removed = PV.tree.dedupe(bookmarks); // 同一网址只保留一条
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(key, {
       bookmarks: bookmarks,
-      history: data.history.slice(0, 5000)
+      history: (history || []).slice(0, 5000)
     }));
-    msg.textContent = `导入成功：${countUrls(bookmarks.tree)} 条收藏、${data.history.length} 条历史。`
+    msg.textContent = `导入成功：${countUrls(bookmarks.tree)} 条收藏、${(history || []).length} 条历史。`
+      + (wasEncrypted ? '（已解密）' : '（未加密的旧格式）')
       + (removed ? `（已去掉 ${removed} 条重复收藏）` : '');
     msg.className = 'msg ok';
     renderStatus();

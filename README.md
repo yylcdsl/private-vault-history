@@ -16,7 +16,7 @@
 
 ## 获取与安装
 
-- **Edge 加载项商店**（已上架 v0.3.10；v0.3.12 待提交更新）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
+- **Edge 加载项商店**（已上架 v0.3.10；更新包 0.3.13 待提交）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
 - **收藏唯一**：同一网址（忽略大小写、`#`片段与末尾根斜杠）全库只留一条。重复收藏时不新增，角标闪 `=`、面板弹轻提示并定位到已有条目；历史遗留的重复在载入/导入时自动清理。
 - **本地试用 / 开发**：`chrome://extensions`（Edge 为 `edge://extensions`）→ 打开"开发者模式" → "加载已解压的扩展程序" → 选仓库里的 `dist/`
 - 商店版与本地解压版是两套扩展 ID，数据不互通；迁移用扩展内的"导出备份 → 导入备份"
@@ -63,7 +63,7 @@ private-vault-history/
 - **数据加密**：收藏/历史用密码派生的 AES-GCM-256 密钥加密存储，profile 目录被读到也只是密文
 - **密钥生命周期**：解锁后密钥仅在内存与 `storage.session`（内存级，重启即清空）中，不写磁盘
 - **忘记密码不可恢复**：无法找回，私有数据将永远无法解密
-- **导出备份是明文**：导出 JSON 含全部收藏与历史原文，请妥善保管
+- **导出备份默认加密**：导出时另设备份密码，文件为 AES-GCM-256 密文（PBKDF2 派生，独立随机盐），不含明文、不含密码；导入时输入该密码即可还原，也兼容早期未加密的旧备份
 
 ## 已知限制
 
