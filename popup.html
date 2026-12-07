@@ -176,6 +176,41 @@
       user-select: none;
     }
     .tree-folder.open .caret { transform: rotate(90deg); }
+
+    /* 根行：合成的顶层容器，不可重命名以外的结构操作，用浅底与普通文件夹区分 */
+    .tree-root {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 6px;
+      margin-bottom: 2px;
+      background: #eef4fb;
+      border: 1px solid #dce8f5;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .tree-root .caret {
+      width: 12px;
+      flex-shrink: 0;
+      color: #78909c;
+      font-size: 10px;
+      transition: transform .15s;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tree-root.open .caret { transform: rotate(90deg); }
+    .tree-root .fname {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 700;
+      color: #1565c0;
+      cursor: pointer;
+    }
+    .tree-root .rlabel { font-size: 11px; color: #78909c; font-weight: 400; }
+    .tree-root.drag-over-into { background: #d9ecff; border-color: #1565c0; }
+    .tree-root.root-drop { background: #d9ecff; border-color: #1565c0; }
     .tree-folder .fname {
       flex: 1;
       overflow: hidden;
@@ -345,9 +380,6 @@
         <div class="row-tools">
           <input type="text" id="bm-search" placeholder="搜索收藏...">
           <button id="bm-add" style="flex-shrink:0;">+ 收藏当前页</button>
-        </div>
-        <div class="row-tools">
-          <button id="bm-new-folder" class="ghost" style="width:100%;">＋ 新建文件夹</button>
         </div>
       </div>
       <div class="list-scroll" id="bm-scroll">

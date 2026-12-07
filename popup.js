@@ -18,6 +18,17 @@ let currentKey = null;   // AES-GCM 数据密钥（解锁后持有）
 let vault = { bookmarks: { v: 2, tree: [] }, history: [] }; // 明文私有数据
 let meta = null;         // 会话元信息缓存
 
+/**
+ * 界面偏好（明文，存在 pv_settings 里，不涉及隐私内容）：
+ *  - rootName：列表顶部"根行"的显示名，用户可改，默认「全部收藏」
+ *  - rootOpen：根行是否展开
+ * 根行只是 UI 层的合成行，不写进 vault —— 收藏数据仍是 v2 树的根数组，
+ * 因此老数据、导出备份、导入流程都不受影响。
+ */
+const ROOT_NAME_DEFAULT = '全部收藏';
+let uiPrefs = { rootName: ROOT_NAME_DEFAULT, rootOpen: true };
+let settingsCache = null; // pv_settings 缓存（改 rootName 时整体写回，避免覆盖丢失）
+
 /* ---------- DOM 快捷引用 ---------- */
 const $ = (id) => document.getElementById(id);
 
@@ -26,6 +37,8 @@ const $ = (id) => document.getElementById(id);
 async function init() {
   const settings = await PV.store.getSettings();
   meta = await PV.store.getMeta();
+  settingsCache = settings;
+  applyUiPrefs(settings);
 
   if (!settings) {
     // 首次安装：还没设过密码
@@ -54,6 +67,24 @@ async function init() {
 function showView(name) {
   ['view-setup', 'view-lock', 'view-main'].forEach((v) => $(v)?.classList.add('hidden'));
   $(name)?.classList.remove('hidden');
+}
+
+/* ---- 界面偏好（根行名称 / 展开状态）---- */
+
+/** 从 pv_settings 读出根行偏好；老版本没有这两个字段时回退默认值 */
+function applyUiPrefs(s) {
+  uiPrefs = {
+    rootName: (s && typeof s.rootName === 'string' && s.rootName.trim()) || ROOT_NAME_DEFAULT,
+    rootOpen: !(s && s.rootOpen === false)
+  };
+}
+
+/** 写回根行偏好：整份 settings 合并写，避免覆盖密码字段 */
+async function saveUiPrefs(patch) {
+  Object.assign(uiPrefs, patch);
+  const base = (await PV.store.getSettings()) || settingsCache || {};
+  settingsCache = Object.assign({}, base, patch);
+  await PV.store.setSettings(settingsCache);
 }
 
 /** 从 storage 解密载入 vault；失败时给出空对象（数据被篡改/密钥丢失时兜底） */
@@ -298,12 +329,22 @@ function renderBookmarks() {
   searchMode = !!q;
 
   list.innerHTML = '';
-  if (!tree.length) {
-    list.innerHTML = '<li class="empty">' + (PV.tree.count(tree) ? '无匹配结果' : '还没有私有收藏，点"收藏当前页"或右键页面"加入私有收藏"。') + '</li>';
+  // 搜索结果是拍平的，不放根行
+  if (q) {
+    if (!PV.tree.count(tree)) { list.innerHTML = '<li class="empty">还没有私有收藏，点"收藏当前页"或右键页面"加入私有收藏"。</li>'; return; }
+    renderSearchResults(q, list);
     return;
   }
-  if (q) { renderSearchResults(q, list); return; }
-  renderTreeNodes(tree, 0, list);
+  // 根行是根级新建的唯一入口，所以空库时也必须出现
+  appendRootRow(list);
+  if (!tree.length) {
+    const hint = document.createElement('li');
+    hint.className = 'empty';
+    hint.textContent = '还没有私有收藏，点"收藏当前页"或右键页面"加入私有收藏"。';
+    list.appendChild(hint);
+    return;
+  }
+  if (uiPrefs.rootOpen) renderTreeNodes(tree, 1, list);
 }
 
 /** 节点是否命中搜索词：网址匹配标题/URL，文件夹匹配名称 */
@@ -341,6 +382,65 @@ function renderTreeNodes(nodes, depth, list) {
       appendUrlRow(n, depth, list);
     }
   }
+}
+
+/**
+ * 根行：列表顶部合成的「顶层容器」，承载根级新建与折叠。
+ * 它不是 vault 里的节点（不占 id、不进备份），只是 UI 层的一行，
+ * 所以老的 v2 树数据、导出/导入流程都无需改动。
+ */
+function appendRootRow(list) {
+  const li = document.createElement('li');
+  li.className = 'tree-root' + (uiPrefs.rootOpen ? ' open' : '');
+
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  caret.textContent = '▶';
+  caret.addEventListener('click', toggleRoot);
+
+  const fname = document.createElement('span');
+  fname.className = 'fname';
+  fname.textContent = uiPrefs.rootName;
+  fname.title = '点一下折叠 / 展开';
+  fname.addEventListener('click', toggleRoot);
+
+  const fops = document.createElement('span');
+  fops.className = 'fops';
+  fops.appendChild(opBtn('＋', () => newSubFolder(null))); // 根级新建
+  fops.appendChild(opBtn('改', renameRoot));               // 改名（可恢复默认）
+
+  li.append(caret, fname, fops);
+  list.appendChild(li);
+
+  // 拖到根行 = 移到根级末尾（根行本身不可作为拖拽源）
+  if (searchMode) return;
+  li.addEventListener('dragover', (e) => {
+    if (!draggingId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    li.classList.add('root-drop');
+  });
+  li.addEventListener('dragleave', () => li.classList.remove('root-drop'));
+  li.addEventListener('drop', (e) => {
+    if (!draggingId) return;
+    e.preventDefault();
+    li.classList.remove('root-drop');
+    void handleDrop(draggingId, null, 'root');
+  });
+}
+
+function toggleRoot() {
+  uiPrefs.rootOpen = !uiPrefs.rootOpen;
+  renderBookmarks();
+  void saveUiPrefs({ rootOpen: uiPrefs.rootOpen });
+}
+
+async function renameRoot() {
+  const input = prompt('根行名称（留空恢复默认「' + ROOT_NAME_DEFAULT + '」）', uiPrefs.rootName);
+  if (input === null) return; // 取消
+  const name = input.trim() || ROOT_NAME_DEFAULT;
+  await saveUiPrefs({ rootName: name });
+  renderBookmarks();
 }
 
 function appendFolderRow(n, depth, list) {
@@ -544,6 +644,10 @@ function newSubFolder(parentId) {
   if (name === null) return;
   const folder = PV.tree.addFolder(vault.bookmarks, parentId, name.trim() || '新建文件夹');
   openFolders.add(folder.id); // 新建后默认展开
+  if (parentId === null && !uiPrefs.rootOpen) { // 根行折叠时新建，自动展开，否则看起来像没反应
+    uiPrefs.rootOpen = true;
+    void saveUiPrefs({ rootOpen: true });
+  }
   saveVault().then(renderAll);
 }
 
@@ -595,7 +699,7 @@ function openFolderPicker(title, excludeId, onPick) {
     targets.appendChild(b);
   };
 
-  mk('（根目录 / 顶层）', 0, null);
+  mk('（' + uiPrefs.rootName + ' · 顶层）', 0, null);
   PV.tree.collectFolders(vault.bookmarks.tree, 0, [], excludeId).forEach((fd) => {
     mk('📁 ' + fd.name, fd.depth, fd.id);
   });
@@ -770,7 +874,7 @@ $('bm-add').addEventListener('click', async () => {
   }
 });
 
-$('bm-new-folder').addEventListener('click', () => newSubFolder(null));
+$('bm-new-folder')?.addEventListener('click', () => newSubFolder(null)); // 工具栏按钮已移除，根级新建改由列表根行承担
 
 function deleteBookmark(id) {
   PV.tree.remove(vault.bookmarks, id);
@@ -968,12 +1072,13 @@ $('cp-save').addEventListener('click', async () => {
       }
     }
     await PV.store.setVaultBlob(await PV.crypto.encryptJson(newKey, latest));
-    await PV.store.setSettings({
+    await PV.store.setSettings(Object.assign({}, settings, {
       authHash: newAuthHash,
       saltPwd,
       saltKey,
       iterations: settings.iterations
-    });
+    }));
+    settingsCache = await PV.store.getSettings(); // 同步缓存，避免根行改名时写回旧值
 
     // 4) 更新内存密钥与 session 密钥（否则后台历史采集仍用旧密钥，会解密失败）
     vault = latest;
