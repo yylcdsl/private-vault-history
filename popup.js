@@ -481,28 +481,33 @@ function clearAllDragHighlight() {
 /* ---- 列表空白处：拖到这里 = 移到根目录末尾 ---- */
 (function initRootDropZone() {
   const listEl = $('bm-list');
-  const isBlank = (t) => t === listEl || (t.classList && t.classList.contains('empty'));
+  const scrollEl = $('bm-scroll');
+  // 列表下方的空白属于外层滚动容器（.list-scroll），一并算作"根级空白区"
+  const isBlank = (t) => t === listEl || t === scrollEl
+    || (t.classList && (t.classList.contains('empty') || t.classList.contains('list-scroll')));
 
-  listEl.addEventListener('dragover', (e) => {
-    if (!draggingId || !isBlank(e.target)) return;
-    // 已在根级的节点无需再"移到根目录"
-    const f = PV.tree.find(vault.bookmarks.tree, draggingId);
-    if (f && !f.parent) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    listEl.classList.add('root-drop');
-  });
+  [scrollEl, listEl].forEach((zone) => {
+    zone.addEventListener('dragover', (e) => {
+      if (!draggingId || !isBlank(e.target)) return;
+      // 已在根级的节点无需再"移到根目录"
+      const f = PV.tree.find(vault.bookmarks.tree, draggingId);
+      if (f && !f.parent) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      listEl.classList.add('root-drop');
+    });
 
-  listEl.addEventListener('dragleave', (e) => {
-    if (isBlank(e.target)) listEl.classList.remove('root-drop');
-  });
+    zone.addEventListener('dragleave', (e) => {
+      if (isBlank(e.target)) listEl.classList.remove('root-drop');
+    });
 
-  listEl.addEventListener('drop', (e) => {
-    if (!draggingId || !isBlank(e.target)) return;
-    e.preventDefault();
-    const id = draggingId;
-    listEl.classList.remove('root-drop');
-    void handleDrop(id, null, 'root');
+    zone.addEventListener('drop', (e) => {
+      if (!draggingId || !isBlank(e.target)) return;
+      e.preventDefault();
+      const id = draggingId;
+      listEl.classList.remove('root-drop');
+      void handleDrop(id, null, 'root');
+    });
   });
 })();
 

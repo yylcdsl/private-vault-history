@@ -95,9 +95,9 @@
   <!-- 导出 -->
   <section>
     <h2>导出备份</h2>
-    <div class="desc">导出为<b>明文</b> JSON 文件（含收藏与历史全文）。请自行妥善保管，泄露等于数据公开。</div>
+    <div class="desc">导出为<b>AES-256-GCM 加密</b>的备份文件。导出时自设备份密码，文件内不含明文也不含密码；忘记备份密码则该文件无法恢复。</div>
     <input type="password" id="exp-pwd" placeholder="当前密码">
-    <button id="btn-export">导出明文备份</button>
+    <button id="btn-export">导出加密备份</button>
     <div class="msg" id="msg-export"></div>
   </section>
 
