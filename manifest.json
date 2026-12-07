@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "zh_CN",
   "name": "__MSG_extensionName__",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "description": "__MSG_extensionDescription__",
   "minimum_chrome_version": "102",
   "permissions": [

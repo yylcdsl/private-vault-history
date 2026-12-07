@@ -98,6 +98,14 @@
        归零后按钮/输入框才能按比例收缩，420px 弹窗里也不会被裁掉。 */
     .row-tools > * { min-width: 0; }
     .row-tools button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 搜索框 + 两个按钮挤在一行：按钮不参与拉伸，只让搜索框吃掉剩余宽度 */
+    .row-single { flex-wrap: nowrap; }
+    .row-single input { flex: 1 1 auto; }
+    .row-single button {
+      flex: 0 0 auto;
+      padding: 8px 9px;
+      font-size: 12px;
+    }
 
     /* ===== 收藏/历史页：工具行固定，只有列表滚动 =====
        原来整块 .content 一起滚动，内容一长「收藏当前页」就被推出可视区，
@@ -342,12 +350,10 @@
     <!-- 收藏页：工具行固定不滚，只有列表滚动 -->
     <div id="tab-bookmarks" class="content content-split">
       <div class="split-toolbar">
-        <div class="row-tools">
+        <div class="row-tools row-single">
           <input type="text" id="bm-search" placeholder="搜索收藏...">
-        </div>
-        <div class="row-tools">
-          <button id="bm-add" style="flex:1;">＋ 收藏当前页</button>
-          <button id="bm-new-folder" class="ghost" style="flex:1;">＋ 新建文件夹</button>
+          <button id="bm-add">收藏当前页</button>
+          <button id="bm-new-folder" class="ghost">+ 新建文件夹</button>
         </div>
       </div>
       <div class="list-scroll" id="bm-scroll">
