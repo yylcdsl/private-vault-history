@@ -16,7 +16,7 @@
 
 ## 获取与安装
 
-- **Edge 加载项商店**（已上架 v0.3.10；更新包 0.3.17 待提交）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
+- **Edge 加载项商店**（已上架 v0.3.10；更新包 0.3.18 待提交）：https://microsoftedge.microsoft.com/addons/detail/bofpnpkgkjoifbmiocnajpchhbadfmia
 - **收藏唯一**：同一网址（忽略大小写、`#`片段与末尾根斜杠）全库只留一条。重复收藏时不新增，角标闪 `=`、面板弹轻提示并定位到已有条目；历史遗留的重复在载入/导入时自动清理。
 - **本地试用 / 开发**：`chrome://extensions`（Edge 为 `edge://extensions`）→ 打开"开发者模式" → "加载已解压的扩展程序" → 选仓库里的 `dist/`
 - 商店版与本地解压版是两套扩展 ID，数据不互通；迁移用扩展内的"导出备份 → 导入备份"

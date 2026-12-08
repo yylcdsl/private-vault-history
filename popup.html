@@ -8,9 +8,9 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { height: 100%; }
     body {
-      /* 侧边栏内自适应宽度；独立窗口/旧 popup 下也不溢出 */
-      width: 100%;
-      min-width: 300px;
+      /* 弹出面板固定宽度：否则弹窗宽度由内容决定，长网址/长标题会把窗口顶到浏览器上限，
+         于是「收藏」页与「历史」页宽窄不一、来回跳动。超长文字一律省略号截断。 */
+      width: 400px;
       min-height: 480px;
       height: 100%;
       display: flex;
@@ -20,6 +20,8 @@
       color: #263238;
       background: #fafafa;
     }
+    /* 侧边栏形态：宽度交给用户拖拽的栏宽，自己占满即可 */
+    html.pv-sidepanel body { width: 100%; min-width: 0; }
     .hidden { display: none !important; }
 
     /* ===== 通用组件 ===== */
@@ -131,9 +133,10 @@
       padding: 7px 4px;
       border-bottom: 1px solid #eceff1;
       font-size: 12px;
+      min-width: 0; /* 行内超长文字不得撑宽整页 */
     }
-    .list li .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .list li .url a { color: #1565c0; text-decoration: none; }
+    .list li .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .list li .url a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1565c0; text-decoration: none; }
     .list li .url a:hover { text-decoration: underline; }
     .list li .time { color: #90a4ae; font-size: 11px; flex-shrink: 0; }
     .list li .del { background: none; color: #c62828; padding: 2px 6px; font-size: 11px; }

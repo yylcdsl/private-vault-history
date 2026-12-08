@@ -39,6 +39,10 @@ async function init() {
   meta = await PV.store.getMeta();
   settingsCache = settings;
   applyUiPrefs(settings);
+  // 弹出面板固定 400px 宽（见 popup.html），侧边栏形态则交给栏宽自适应
+  if (settings && settings.uiMode === 'sidepanel') {
+    document.documentElement.classList.add('pv-sidepanel');
+  }
 
   if (!settings) {
     // 首次安装：还没设过密码
